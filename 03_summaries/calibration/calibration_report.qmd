@@ -1,0 +1,918 @@
+---
+title: "Recalibration on the four pilot datasets"
+date: today
+format:
+  html:
+    theme: cosmo
+    toc: true
+    embed-resources: true
+    df-print: kable
+    fig-dpi: 300
+    code-fold: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+::: {.callout-important}
+## AI-generated — not for publication
+The code and prose in this chapter were written by **Claude Code** (an AI coding
+agent) under human direction. They have **not** been line-by-line verified by a
+human and must **not** be published or cited as-is.
+:::
+
+```{r setup}
+# theme, dataset palette, labels and helpers (pick, cor_ci, f2, fmt_n) as in
+# every levante-analysis chapter
+source(here::here("../levante-analysis/common.R"))
+library(yaml)
+library(knitr)
+
+# calibration label of each stage directory (see CALIBRATION_PLAN.md, "Notation")
+calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a = "N2", stage2b = "N3")
+stages <- names(calibrations) |>
+  keep(\(s) dir.exists(here("calibration", s, "metrics")))
+calibration_levels <- unname(calibrations[stages])
+# the data each fitted calibration was fit on (R0's is the released pipeline's D0)
+fit_data <- c(stage0_local = "D0, released pipeline", stage1a = "D0", stage1b = "D1",
+              stage2a = "D2", stage2b = "D3")
+
+task_labels <- task_lookup |> select(short, task_label) |> deframe()
+task_order <- c("hf", "sds", "mg", "math", "matrix", "mrot", "tom", "trog", "vocab", "pa", "swr")
+pilots <- c("pilot_uniandes_co_bogota", "pilot_uniandes_co_rural",
+            "pilot_mpieva_de_main", "pilot_western_ca_main")
+dataset_levels <- c(pilots, "all")
+dataset_names <- c(dataset_labels_named[pilots], all = "All four datasets")
+# the common.R dataset palette, plus black for the pooled value
+scale_colour_dataset_all <- \(...) scale_colour_manual(
+  values = c(dataset_pal[pilots], all = "black"), labels = dataset_names,
+  breaks = dataset_levels, name = NULL, ...)
+
+read_stage_metric <- \(s, name) {
+  f <- here("calibration", s, "metrics", paste0(name, ".csv"))
+  if (file.exists(f)) read_csv(f, show_col_types = FALSE, guess_max = 1e5)
+}
+label_rows <- \(df) df |>
+  mutate(across(any_of("task"), \(t) factor(task_labels[t], levels = task_labels[task_order])),
+         across(any_of("dataset"), \(d) factor(d, levels = dataset_levels)))
+
+# one metrics table from every calibration that has it
+read_metric <- \(name) {
+  stages |>
+    set_names(calibrations[stages]) |>
+    map(\(s) read_stage_metric(s, name)) |>
+    list_rbind(names_to = "calibration") |>
+    mutate(calibration = factor(calibration, levels = calibration_levels)) |>
+    label_rows()
+}
+# a table describing the data a calibration was fit on
+read_fit_data_metric <- \(name) {
+  c("stage0_local", stages) |>
+    keep(\(s) s %in% names(fit_data)) |>
+    set_names(\(s) fit_data[s]) |>
+    map(\(s) read_stage_metric(s, name)) |>
+    list_rbind(names_to = "fit_data") |>
+    mutate(fit_data = fct_inorder(fit_data)) |>
+    label_rows()
+}
+
+# a per task x dataset metric: calibrations along x, scored data in rows
+condition_dots <- \(df, y, ylab, ymin = NULL, ymax = NULL) {
+  ggplot(df, aes(calibration, {{ y }}, colour = dataset, group = dataset)) +
+    facet_grid(data ~ task, labeller = labeller(task = label_wrap_gen(9))) +
+    geom_line(alpha = .4) +
+    { if (!rlang::quo_is_null(rlang::enquo(ymin))) geom_linerange(aes(ymin = {{ ymin }}, ymax = {{ ymax }}), alpha = .5) } +
+    geom_point() +
+    scale_colour_dataset_all() +
+    labs(x = "Calibration", y = ylab) +
+    guides(colour = guide_legend(nrow = 2)) +
+    theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 10))
+}
+
+manifests <- c(stages, "stage0_local") |> set_names() |>
+  map(\(s) { f <- here("calibration", s, "manifest.yml"); if (file.exists(f)) read_yaml(f) })
+data_refs <- c(D0 = "stage1a", D1 = "stage1b") |>
+  map_chr(\(s) paste(manifests[[s]]$dataset_spec, collapse = ", "))
+# date range of each dataset's last run
+last_runs <- c(D0 = "stage1a", D1 = "stage1b") |>
+  map_chr(\(s) {
+    read_rds(here("calibration", s, "01_fetched_data", "run_data.rds")) |>
+      summarise(last = as.Date(max(time_started, na.rm = TRUE)), .by = redivis_source) |>
+      pull(last) |> range() |> format("%Y-%m-%d") |> unique() |> paste(collapse = " to ")
+  })
+
+selection <- read_metric("selection") |>
+  distinct(calibration, task, model_set, itemtype, invariance) |>
+  mutate(model = case_when(model_set == "by_language" ~ "Rasch, by language",
+                           TRUE ~ glue("{if_else(itemtype == 'rasch', 'Rasch', '2PL')}, {invariance}")))
+released <- selection |> filter(calibration == "R0") |> select(task, released = model)
+latest <- last(calibration_levels)
+changed <- selection |> filter(calibration == latest) |> left_join(released, by = "task") |>
+  filter(model != released)
+# tasks whose item type changed: their scores are in a different unit
+type_changed <- selection |> filter(calibration == latest) |>
+  left_join(selection |> filter(calibration == "R0") |> select(task, itemtype_released = itemtype), by = "task") |>
+  filter(itemtype != itemtype_released) |> pull(task)
+
+change_scores <- read_metric("change_scores")
+release <- change_scores |> filter(calibration == latest, vs == "R0", data == "D1")
+release_pooled <- release |> filter(dataset == "all")
+same_type <- release_pooled |> filter(!as.character(task) %in% as.character(type_changed))
+other_type <- release_pooled |> filter(as.character(task) %in% as.character(type_changed)) |> arrange(sd_ratio)
+shift_range <- range(same_type$mean_shift)
+site_spread <- release |> filter(dataset != "all") |>
+  summarise(spread = max(mean_shift) - min(mean_shift), .by = task) |> arrange(-spread)
+age <- read_metric("age")
+age_d1 <- age |> filter(data == "D1", dataset == "all") |>
+  select(calibration, task, n, r, r_low, r_high)
+fit_models <- read_metric("fit_models")
+new_fits <- fit_models |> filter(calibration != "R0")
+
+# how much a metric differs between calibrations scoring the same data, per
+# task x dataset, against how much it differs between D0 and D1 under the same
+# calibration
+reliability <- read_metric("reliability")
+
+# items in each model, and scored items without parameters
+model_items <- read_metric("model_items")
+item_cov <- read_metric("item_coverage") |> filter(has_model)
+items_missing <- read_metric("items_missing")
+missing_share <- item_cov |>
+  summarise(n_items = sum(n_items), n_missing = sum(n_missing),
+            share = sum(trials_missing) / sum(trials), .by = c(calibration, data, task))
+latest_missing <- missing_share |> filter(calibration == latest, data == "D1") |> arrange(-share)
+reason_summary <- items_missing |>
+  summarise(items = n_distinct(paste(task, item_uid)), trials = sum(n_trials),
+            .by = c(calibration, data, reason))
+pick_reason <- \(cal, d, r, col) {
+  x <- reason_summary |> filter(calibration == cal, data == d, reason == r) |> pull({{ col }})
+  if (length(x) == 0) 0 else x
+}
+# item parameter shifts between calibrations
+itemtypes <- selection |> distinct(calibration, task, itemtype)
+item_shifts <- read_metric("change_items") |>
+  mutate(comparison = glue("{calibration} vs {vs}"),
+         label = if_else(subset == "all_items", as.character(task), glue("{task} ({subset})"))) |>
+  left_join(itemtypes, by = c("calibration", "task")) |>
+  left_join(itemtypes |> rename(vs = calibration, itemtype_vs = itemtype), by = c("vs", "task")) |>
+  mutate(same_type = itemtype == itemtype_vs) |>
+  arrange(task, subset) |>
+  mutate(label = fct_inorder(label))
+item_pairs <- read_metric("item_pairs") |>
+  mutate(label = if_else(subset == "all_items", as.character(task), glue("{task} ({subset})"))) |>
+  arrange(task, subset) |>
+  mutate(label = fct_inorder(label))
+pipeline_shift <- item_shifts |> filter(calibration == "N0", vs == "R0")
+data_shift <- item_shifts |> filter(calibration == latest, vs == "N0", same_type)
+r0_new <- items_missing |> filter(calibration == "R0", data == "D1", reason == "not in the fit data") |>
+  summarise(trials = sum(n_trials), .by = c(task, item_uid)) |> arrange(-trials)
+retest <- read_metric("retest")
+metric_spread <- \(df, col) {
+  d <- df |> filter(dataset != "all") |> select(calibration, data, task, dataset, value = {{ col }})
+  list(
+    models = d |> summarise(spread = max(value) - min(value), n = n(), .by = c(data, task, dataset)) |>
+      filter(n == length(calibration_levels)) |> arrange(-spread),
+    data = d |> summarise(spread = max(value) - min(value), n = n(), .by = c(calibration, task, dataset)) |>
+      filter(n == 2) |> arrange(-spread))
+}
+rxx_spread <- metric_spread(reliability, rxx)
+age_spread <- metric_spread(age, r)
+retest_spread <- metric_spread(retest |> filter(forms == "all", pair == "runs 1-2"), r)
+retest_later <- retest |> filter(forms == "all", pair == "runs 2-3", calibration == latest, data == "D1")
+top <- \(df) glue("{df$task[1]}, {dataset_names[as.character(df$dataset[1])]}")
+f3 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.3f", x))
+# the same, without Stories (ToM), whose model changes most
+no_tom <- \(df) df |> filter(task != task_labels[["tom"]])
+```
+
+**Question.** Should the IRT models for the LEVANTE tasks be recalibrated with the
+new pipeline and the data collected since the last calibration, and what would
+releasing the new models change? This report covers the four pilot datasets.
+
+## Setup
+
+The calibrations are staged so that each comparison changes one thing: first the
+pipeline on the old data, then the data under the new pipeline. Every
+calibration's models then score both datasets, so model changes and data changes
+can be told apart.
+
+**Data.** The same four pilot datasets at two points in time:
+
+| | Raw versions | Each dataset's last run |
+|---|---|---|
+| **D0** | `r data_refs[["D0"]]` | `r last_runs[["D0"]]` (the previous calibration's pinned versions) |
+| **D1** | `r data_refs[["D1"]]` | `r last_runs[["D1"]]` |
+
+**Models:**
+
+| | Fit on | Pipeline |
+|---|---|---|
+| **R0** | D0 | the released pipeline: production `levante_metadata_scoring:e97h:v2_4`, as used in the tasks paper |
+| **N0** | D0 | the new pipeline (levantemodels `r str_sub(manifests[["stage1a"]]$packages$levantemodels, 1, 7)`) |
+| **N1** | D1 | the new pipeline |
+
+**What the new pipeline changes** (the R0 vs N0 contrast):
+
+- **Item recoding:**
+  - Same and Different's match blocks are coded from status-aware items with
+    no guessing floor, after a fix for responses being dropped since August
+    2026;
+  - Stories' item identities and three chance levels are corrected.
+- **Item exclusions:** exclusions v4_3 (items answered below chance or keyed
+  wrongly), plus three more items answered below chance and the Memory items
+  with fewer than 100 responses (lengths 7 and 8).
+- **Hearts and Flowers v2:** the timed mixed-block trials of the redesigned
+  form are separate items, split by response window, with an estimated
+  guessing floor in Rasch models.
+- **Model fitting:** metric invariance now frees the groups' variances
+  (affecting only the metric candidates), and mirt is updated to 1.48.4.
+- **Data assembly:** all tables are fetched together. R0's inputs left out
+  Ontario's runs from the second half of July 2026, through a stale
+  intermediate file.
+
+**Conditions.** `X→Dk` means data Dk, processed with the new pipeline, scored
+with calibration X. R0 has no Hearts and Flowers v2 items, so it scores v2 runs'
+timed trials with the v1 items, as production does.
+
+| Comparison | Conditions | Question |
+|---|---|---|
+| Pipeline | R0→Dk vs N0→Dk | What does the new pipeline change? |
+| Data, through the models | N0→Dk vs N1→Dk | How do the models change with the new data? |
+| Data, through the sample | X→D0 vs X→D1 | How does the new data change the metrics under the same models? |
+| Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+
+## Findings
+
+- **Reliability, age correlation and retest barely depend on the calibration,
+  except for Stories.** Across R0, N0 and N1 scoring the same data, a dataset's
+  reliability differs by a median of `r f3(median(rxx_spread$models$spread))`,
+  and by at most `r f2(max(no_tom(rxx_spread$models)$spread))` outside Stories.
+  Its age correlation differs by a median of `r f3(median(age_spread$models$spread))`
+  (at most `r f2(max(no_tom(age_spread$models)$spread))` outside Stories), and
+  Leipzig's retest correlation by at most `r f2(retest_spread$models$spread[1])`.
+  In Stories, whose items and model type change, reliability differs by up to
+  `r f2(rxx_spread$models$spread[1])` (`r top(rxx_spread$models)`) and the age
+  correlation by up to `r f2(age_spread$models$spread[1])`
+  (`r top(age_spread$models)`). The data matter more than the models: under the
+  same calibration, D0 and D1 differ by a median of
+  `r f3(median(rxx_spread$data$spread))` in reliability (largest
+  `r f2(rxx_spread$data$spread[1])`, `r top(rxx_spread$data)`) and
+  `r f3(median(age_spread$data$spread))` in age correlation (@fig-reliability,
+  @fig-age, @fig-retest).
+- **Releasing `r latest` would keep children's rank order.** On D1, `r latest`'s
+  scores correlate with R0's at r = `r f2(min(release_pooled$r))`–`r f2(max(release_pooled$r))`
+  across tasks (all four datasets pooled; lowest:
+  `r release_pooled$task[which.min(release_pooled$r)]`).
+- **Where the model type is unchanged, mean scores shift by
+  `r f2(shift_range[1])` to `r f2(shift_range[2])` logits** (pooled; largest:
+  `r same_type$task[which.max(abs(same_type$mean_shift))]`), with the spread of
+  scores nearly unchanged (SD ratio `r f2(min(same_type$sd_ratio))`–`r f2(max(same_type$sd_ratio))`).
+  This is the scale's origin moving, since the scale is anchored on Leipzig and
+  Leipzig's sample has grown.
+- **`r nrow(changed)` tasks change model type, and with it the unit of their
+  scale:**
+  `r paste(glue("{changed$task} ({changed$released} → {changed$model}; {f2(other_type$sd_ratio[match(changed$task, other_type$task)])} of R0's spread)"), collapse = "; ")`
+  (@tbl-selection). Their mean shifts aren't comparable with R0's scale. In
+  `r site_spread$task[1]` and `r site_spread$task[2]` the datasets also move
+  relative to each other, by up to `r f2(site_spread$spread[1])` and
+  `r f2(site_spread$spread[2])` logits (@fig-release).
+- **Few scored trials fall on items without parameters.** Under `r latest` on D1,
+  the largest share is `r fmt_pct(latest_missing$share[1], 1)`
+  (`r latest_missing$task[1]`). These are the
+  `r pick_reason(latest, "D1", "no response variance in the fit data", items)`
+  items whose responses didn't vary when the models were fit (everyone right or
+  everyone wrong), so they get no parameters and don't count toward scores. R0 also
+  lacks `r pick_reason("R0", "D1", "not in the fit data", items)` items added or
+  rescoped since it was fit, covering `r fmt_n(pick_reason("R0", "D1", "not in the fit data", trials))`
+  trials in D1 (largest: `r r0_new$item_uid[1]`) (@fig-missing-items).
+- **The new pipeline leaves item parameters almost unchanged; the new data
+  moves them more.** Relative to the mean shift, item difficulties move by a
+  median of `r f2(median(pipeline_shift$median_abs_rel_shift))` logits from R0 to
+  N0 (most: `r pipeline_shift |> slice_max(median_abs_rel_shift, n = 1) |> pull(label)`,
+  `r f2(max(pipeline_shift$median_abs_rel_shift))`), and by
+  `r f2(median(data_shift$median_abs_rel_shift))` from N0 to `r latest` among tasks
+  that keep their model type (most:
+  `r data_shift |> slice_max(median_abs_rel_shift, n = 1) |> pull(label)`,
+  `r f2(max(data_shift$median_abs_rel_shift))`) (@fig-item-shifts).
+- **All `r nrow(new_fits)` new-pipeline models converged**, with finite
+  likelihoods for `r sum(new_fits$finite)`.
+
+**Status.** Preliminary. Before release, three decisions are open:
+
+- the model-type changes above. If Hearts and Flowers moves to 2PL, its timed
+  v2 items keep the 0.5 guessing floor, since floors are estimated only in
+  Rasch models;
+- whether to re-anchor on Leipzig or link each calibration to the previous
+  scale;
+- the local-dependence (Q3) flag rule.
+
+Adding other sites is on hold until the four-dataset models are settled.
+
+## What releasing the new models would change
+
+```{r}
+#| label: fig-release
+#| fig-cap: !expr glue("Change in each child's score from R0 to {latest}, on D1. Points are datasets; black is all four pooled. For tasks whose model type is unchanged, pooled shifts range from {f2(shift_range[1])} to {f2(shift_range[2])} logits; {paste(other_type$task, collapse = ', ')} change model type, so their scores are in a different unit.")
+#| fig-width: 10
+#| fig-height: 4.5
+release |>
+  ggplot(aes(mean_shift, fct_rev(task), colour = dataset)) +
+  geom_vline(xintercept = 0, colour = "grey60") +
+  geom_point(size = 2) +
+  scale_colour_dataset_all() +
+  labs(x = glue("Mean score change, {latest} − R0 (logits)"), y = NULL,
+       title = glue("Score change on D1, by task and dataset")) +
+  guides(colour = guide_legend(nrow = 2)) +
+  theme(legend.position = "bottom")
+```
+
+::: {.callout-note collapse="true"}
+## Table: score change between calibrations, by task and dataset
+
+Comparisons on the same runs: N0 vs R0 (the new pipeline), N1 vs N0 (the new
+data), N1 vs R0 (the release).
+
+```{r}
+#| label: tbl-change-scores
+#| tbl-cap: "Score change between calibrations: correlation / mean change (logits) / SD ratio."
+change_scores |>
+  mutate(comparison = glue("{calibration} vs {vs}"),
+         value = glue("{sprintf('%.3f', r)} / {f2(mean_shift)} / {f2(sd_ratio)}"),
+         dataset = dataset_names[as.character(dataset)]) |>
+  select(Comparison = comparison, Data = data, Task = task, dataset, value) |>
+  pivot_wider(names_from = dataset, values_from = value) |>
+  arrange(Comparison, Data, Task) |>
+  kable()
+```
+:::
+
+## Selected models
+
+```{r}
+#| label: tbl-selection
+#| tbl-cap: "Selected model per task and calibration. Bold: differs from R0."
+selection |>
+  left_join(released, by = "task") |>
+  mutate(model = if_else(model != released, glue("**{model}**"), model)) |>
+  select(calibration, Task = task, model) |>
+  pivot_wider(names_from = calibration, values_from = model) |>
+  arrange(Task) |>
+  kable()
+```
+
+::: {.callout-note collapse="true"}
+## Table: BIC of the candidate models
+
+```{r}
+#| label: tbl-selection-bic
+#| tbl-cap: "BIC difference from the best multigroup model, on the items every dataset shares."
+read_metric("selection_bic") |>
+  mutate(model = glue("{if_else(itemtype == 'rasch', 'Rasch', '2PL')}, {invariance}")) |>
+  select(Calibration = calibration, Task = task, model, delta_bic) |>
+  pivot_wider(names_from = model, values_from = delta_bic) |>
+  mutate(across(where(is.numeric), round)) |>
+  arrange(Task, Calibration) |>
+  kable()
+```
+:::
+
+The candidates are compared on the items every dataset answered, so the choice of
+scalar invariance rests on those items alone. For Stories these are stories 1–6.
+Stories 13–18, Leipzig's retest form, aren't tested, and the Stories study found
+them non-invariant across languages.
+
+## Reliability, age and retest
+
+Each calibration's models score both D0 and D1. Reading along a row compares
+models on the same data; reading down a column compares data under the same
+models.
+
+```{r}
+#| label: fig-reliability
+#| fig-cap: !expr glue("Empirical reliability, var(θ) / (var(θ) + mean SE²), of each dataset's scores, by calibration and scored data.")
+#| fig-width: 12
+#| fig-height: 5.5
+condition_dots(reliability, rxx, "Empirical reliability") +
+  labs(title = "Empirical reliability by calibration and data")
+```
+
+```{r}
+#| label: fig-age
+#| fig-cap: !expr glue("Correlation of score with age, each child's first run aged 5–13, with 95% CIs.")
+#| fig-width: 12
+#| fig-height: 5.5
+condition_dots(age, r, "r(score, age)", r_low, r_high) +
+  labs(title = "Correlation of score with age by calibration and data")
+```
+
+```{r}
+#| label: fig-retest
+#| fig-cap: !expr glue("Test–retest correlation of a child's first two runs at most 8 months apart, with 95% CIs. Only Leipzig has at least 20 such pairs.")
+#| fig-width: 12
+#| fig-height: 5
+condition_dots(retest |> filter(forms == "all", pair == "runs 1-2"), r, "Test–retest r", r_low, r_high) +
+  labs(title = "Test–retest correlation of the first two runs")
+```
+
+D1 adds a later wave, mostly children's third runs, over a year after their
+second. Their second and third runs give a longer-interval retest (any gap; the
+median gap is `r round(median(retest_later$gap_months))` months under `r latest`).
+At Leipzig the third wave used the redesigned Hearts and Flowers form, so its
+Hearts and Flowers pairs mostly cross from the original form to the new one.
+
+```{r}
+#| label: fig-retest-later
+#| fig-cap: !expr glue("Test–retest correlation of a child's second and third runs, on D1, with 95% CIs. Under {latest} it ranges from {f2(min(retest_later$r))} ({retest_later$task[which.min(retest_later$r)]}) to {f2(max(retest_later$r))} ({retest_later$task[which.max(retest_later$r)]}).")
+#| fig-width: 12
+#| fig-height: 3.5
+retest |>
+  filter(forms == "all", pair == "runs 2-3") |>
+  ggplot(aes(calibration, r, colour = dataset, group = dataset)) +
+  facet_grid(. ~ task, labeller = labeller(task = label_wrap_gen(9))) +
+  geom_line(alpha = .4) +
+  geom_linerange(aes(ymin = r_low, ymax = r_high), alpha = .5) +
+  geom_point() +
+  scale_colour_dataset_all() +
+  labs(x = "Calibration", y = "Test–retest r", title = "Test–retest correlation of the second and third runs, on D1") +
+  guides(colour = guide_legend(nrow = 1)) +
+  theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 10))
+```
+
+### Hearts and Flowers by form
+
+```{r}
+hf_by_form <- read_metric("hf_by_form") |>
+  filter(data == "D1") |>
+  mutate(dataset = factor(dataset, levels = dataset_levels))
+hf_de_v2 <- hf_by_form |> filter(calibration == latest, dataset == "pilot_mpieva_de_main")
+```
+
+The redesigned Hearts and Flowers form (v2) makes up much of D1. Pooled over both
+forms, its weaker results disappear into the v1 runs.
+
+```{r}
+#| label: fig-hf-by-form
+#| fig-cap: !expr glue("Hearts and Flowers reliability and age correlation by form, on D1. The age correlation uses each child's first run of each form aged 5–13, with 95% CIs. Under {latest}, Leipzig's v2 runs have reliability {f2(pick(hf_de_v2, rxx, hf_form == 'v2'))} against {f2(pick(hf_de_v2, rxx, hf_form == 'v1'))} for v1, and age correlation {f2(pick(hf_de_v2, r_age, hf_form == 'v2'))} against {f2(pick(hf_de_v2, r_age, hf_form == 'v1'))}.")
+#| fig-width: 10
+#| fig-height: 5
+hf_by_form |>
+  select(calibration, dataset, hf_form, rxx, r_age, r_age_low, r_age_high) |>
+  pivot_longer(c(rxx, r_age), names_to = "measure", values_to = "value") |>
+  mutate(low = if_else(measure == "r_age", r_age_low, NA), high = if_else(measure == "r_age", r_age_high, NA),
+         measure = factor(measure, levels = c("rxx", "r_age"), labels = c("Empirical reliability", "r(score, age)")),
+         dataset = factor(dataset_names[as.character(dataset)], levels = dataset_names),
+         form = factor(hf_form, levels = c("v1", "v2"), labels = c("original (v1)", "redesigned (v2)"))) |>
+  ggplot(aes(calibration, value, colour = form, group = form)) +
+  facet_grid(measure ~ dataset, scales = "free_y", labeller = labeller(dataset = label_wrap_gen(14))) +
+  geom_line(alpha = .4) +
+  geom_linerange(aes(ymin = low, ymax = high), alpha = .5, na.rm = TRUE) +
+  geom_point() +
+  scale_colour_brewer(palette = "Set1", name = "Form") +
+  labs(x = "Calibration", y = NULL, title = "Hearts and Flowers by form, on D1") +
+  theme(legend.position = "bottom")
+```
+
+::: {.callout-note collapse="true"}
+## Tables: age relation and retest by form
+
+```{r}
+#| label: tbl-age
+#| tbl-cap: "Correlation of score with age (all four datasets pooled), with 95% CI and age slope in logits per year."
+age |>
+  filter(dataset == "all") |>
+  mutate(condition = glue("{calibration}→{data}"),
+         value = glue("{f2(r)} [{f2(r_low)}, {f2(r_high)}], {f2(slope)}/yr (n {fmt_n(n)})")) |>
+  select(Task = task, condition, value) |>
+  pivot_wider(names_from = condition, values_from = value) |>
+  arrange(Task) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-retest
+#| tbl-cap: "Test–retest by pair of runs and form pairing: r [95% CI], Spearman ρ, pairs, median gap."
+retest |>
+  mutate(condition = glue("{calibration}→{data}"),
+         value = glue("{f2(r)} [{f2(r_low)}, {f2(r_high)}], ρ {f2(rho)}, n {n_pairs}, {round(gap_months)} mo"),
+         Runs = c("runs 1-2" = "1st and 2nd", "runs 2-3" = "2nd and 3rd")[pair],
+         Dataset = dataset_names[as.character(dataset)],
+         Forms = forms |> str_replace_all("3-story", "three_story") |> str_replace("-", " then ") |>
+           str_replace_all(c("fixed" = "fixed form", "CAT" = "adaptive", "three_story" = "3-story form"))) |>
+  select(Task = task, Dataset, Runs, Forms, condition, value) |>
+  pivot_wider(names_from = condition, values_from = value, values_fill = "–") |>
+  arrange(Task, Dataset, Runs, Forms) |>
+  kable()
+```
+:::
+
+```{r}
+paper <- read_stage_metric("stage0_local", "reliability") |>
+  filter(dataset == "pilot_mpieva_de_main")
+# DE reliabilities reported in the tasks paper (papers/tasks-paper, chunk load-rxx)
+paper_rxx <- c(hf = .926, sds = .806, mg = .701, math = .931, matrix = .822,
+               mrot = .789, tom = .562, trog = .670, vocab = .774)
+paper_check <- paper |> filter(task %in% names(paper_rxx)) |>
+  mutate(match = round(rxx, 3) == paper_rxx[task])
+```
+
+::: {.callout-note collapse="true"}
+## Check against the tasks paper
+
+On the paper's own inputs (R0, the released pipeline's D0), `metrics.R` reproduces
+`r sum(paper_check$match)` of `r nrow(paper_check)` of the paper's Leipzig
+reliabilities to three decimals. It also reproduces the paper's retest
+correlations, except for Sentence Understanding and Vocabulary. The paper drops
+one child from those two tasks by hand (θ ≈ −5 on both adaptive runs); with that
+child excluded they match too. The script keeps the child, so a single extreme
+pair can move a retest r noticeably, which is why Spearman ρ is reported
+alongside r.
+:::
+
+### The tasks paper's figures under R0 and N1
+
+The paper's age-trend and retest figures, drawn from R0's scores on the paper's
+inputs (as published) and from N1's scores on D1 (what the paper would show if it
+moved to N1). Both follow the paper's data steps and styling
+(`_paper_figures.R`), with one exception. For retest, a child's first two runs
+must be less than 8 months apart. The paper requires every gap between a child's
+runs to be under 8 months; on its data the two rules agree, but on D1 the paper's
+rule would drop every Leipzig child whose third run came later. The trend lines
+also differ from the published figure. The paper fits them to z-scored scores
+(so that the age slopes are comparable across tasks) but draws them over the raw
+scores, which misplaces them for tasks whose scores aren't near mean 0, SD 1.
+Here the same model's predictions are converted back to the score scale; the
+slopes β are unchanged.
+
+```{r paper-figure-data}
+source(here("03_summaries/calibration/_paper_figures.R"))
+# R0: the paper's inputs and its selected models (tasks paper, chunk task-info)
+paper_models <- tribble(
+  ~item_task, ~model_set,           ~itemtype, ~invariance,
+  "hf",       "multigroup_dataset", "rasch",   "scalar",
+  "sds",      "multigroup_dataset", "rasch",   "scalar",
+  "mg",       "multigroup_dataset", "rasch",   "scalar",
+  "math",     "multigroup_dataset", "rasch",   "scalar",
+  "matrix",   "multigroup_dataset", "rasch",   "scalar",
+  "mrot",     "multigroup_dataset", "2pl",     "scalar",
+  "tom",      "multigroup_dataset", "2pl",     "scalar",
+  "trog",     "multigroup_dataset", "rasch",   "scalar",
+  "vocab",    "by_language",        "rasch",   ""
+)
+r0_paper_scores <- read_rds(here("calibration/stage0_local/02_scoring_outputs/scores/registry_scores.rds")) |>
+  filter(subset != "overlap_items") |>
+  rename(item_task = task, score = ability) |>
+  semi_join(paper_models, by = c("item_task", "model_set", "itemtype", "invariance")) |>
+  select(item_task, run_id, score)
+paper_r0 <- paper_scores(read_rds(here("calibration/stage0_local/01_fetched_data/runs_filtered_trials.rds")),
+                         r0_paper_scores)
+# N1: its scores on D1
+paper_n1 <- paper_scores(read_rds(here("calibration/stage1b/01_fetched_data/runs_filtered_trials.rds")),
+                         read_rds(here("calibration/stage1b/02_scoring_outputs/scores/sample_scores.rds")) |>
+                           filter(data == "D1") |> select(item_task = task, run_id, score))
+retest_r0 <- paper_retest_data(paper_r0)
+retest_n1 <- paper_retest_data(paper_n1)
+retest_n1_later <- paper_retest_data(paper_n1, first = 2)
+trt_range <- \(rt) f2(range(rt$trt$test_retest_r))
+```
+
+::: {.panel-tabset}
+## R0 (as published)
+
+```{r}
+#| label: fig-paper-age-r0
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: "The tasks paper's age-trend figure under R0, on the paper's inputs. Scores by age per task and site, each site's fitted age trend (drawn on the score scale, unlike the published figure), and the overall age slope (β, SD per year). N is runs."
+#| fig-width: 8
+#| fig-height: 9
+paper_age_figure(paper_r0)
+```
+
+## N1 on D1
+
+```{r}
+#| label: fig-paper-age-n1
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: !expr glue("The same figure under {latest}, on D1.")
+#| fig-width: 8
+#| fig-height: 9
+paper_age_figure(paper_n1)
+```
+:::
+
+::: {.panel-tabset}
+## R0 (as published)
+
+```{r}
+#| label: fig-paper-retest-r0
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: !expr glue("The tasks paper's retest figure under R0, with Leipzig children's first and second scores. Retest r ranges from {trt_range(retest_r0)[1]} to {trt_range(retest_r0)[2]}.")
+#| fig-width: 8
+#| fig-height: 9
+paper_retest_figure(retest_r0)
+```
+
+## N1 on D1
+
+```{r}
+#| label: fig-paper-retest-n1
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: !expr glue("The same figure under {latest}, on D1. Retest r ranges from {trt_range(retest_n1)[1]} to {trt_range(retest_n1)[2]}.")
+#| fig-width: 8
+#| fig-height: 9
+paper_retest_figure(retest_n1)
+```
+
+## N1 on D1, second and third runs
+
+```{r}
+#| label: fig-paper-retest-later-n1
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: !expr glue("The same figure under {latest}, on D1, for Leipzig children's second and third runs (any gap). Retest r ranges from {trt_range(retest_n1_later)[1]} to {trt_range(retest_n1_later)[2]}. Hearts and Flowers' third runs used the redesigned form.")
+#| fig-width: 8
+#| fig-height: 9
+paper_retest_figure(retest_n1_later) + labs(x = "Score 2", y = "Score 3")
+```
+:::
+
+## Model fit
+
+```{r}
+#| label: tbl-fit
+#| tbl-cap: "Item and person fit of the selected models, summed over items × datasets."
+fit_items <- read_metric("fit_items")
+q3 <- read_metric("fit_q3")
+persons <- read_metric("fit_persons")
+fit_items |>
+  summarise(items = n(),
+            infit = if (first(itemtype) == "rasch") sum(infit < .7 | infit > 1.3, na.rm = TRUE) else NA,
+            .by = c(calibration, task, itemtype)) |>
+  left_join(q3 |> summarise(q3 = sum(n_flagged), q3_pairs = sum(n_pairs), .by = c(calibration, task)),
+            by = c("calibration", "task")) |>
+  left_join(persons |> summarise(aberrant = weighted.mean(aberrant, n), .by = c(calibration, task)),
+            by = c("calibration", "task")) |>
+  transmute(Task = task, Calibration = calibration, `Items × datasets` = items,
+            `Infit outside 0.7–1.3 (Rasch)` = infit,
+            `Item pairs with residual correlation > .2 from the mean` = if_else(is.na(q3), NA, glue("{q3} of {q3_pairs}")),
+            `Runs with person fit Zh < −2` = fmt_pct(aberrant, 1)) |>
+  arrange(Task, Calibration) |>
+  kable()
+```
+
+Residual correlations are computed only for multigroup tasks, for item pairs given
+together at least 50 times. Absolute fit statistics (M2, PV-Q1) are too slow to
+compute for every calibration and are left out. Of the
+`r nrow(fit_models)` registry models,
+`r sum(fit_models$converged, na.rm = TRUE)` report convergence and
+`r sum(is.na(fit_models$converged))` (R0's) predate the convergence record.
+
+## Items
+
+```{r}
+#| label: tbl-model-items
+#| tbl-cap: "Items with parameters in each calibration's selected model. In parentheses: model columns, which count repeated presentations of an item separately (they share one set of parameters). By-language tasks have one model per language. R0 has no Leipzig ROAR-Word model in production's scoring table."
+model_items |>
+  mutate(Model = if_else(subset == "all_items", "all datasets", subset),
+         value = if_else(n_columns > n_items, glue("{n_items} ({n_columns})"), as.character(n_items))) |>
+  select(Task = task, Model, calibration, value) |>
+  pivot_wider(names_from = calibration, values_from = value, values_fill = "–") |>
+  arrange(Task, Model) |>
+  kable()
+```
+
+```{r}
+#| label: fig-missing-items
+#| fig-cap: !expr glue("Share of scored trials on items that have no parameters in the calibration's model, by task and scored data (all four datasets pooled). Under {latest} on D1 the largest share is {fmt_pct(latest_missing$share[1], 1)} ({latest_missing$task[1]}).")
+#| fig-width: 10
+#| fig-height: 4.5
+missing_share |>
+  ggplot(aes(share, fct_rev(task), colour = calibration)) +
+  geom_point(size = 2, position = position_dodge(width = .6)) +
+  facet_wrap(vars(data)) +
+  scale_x_continuous(labels = \(x) fmt_pct(x, 1)) +
+  scale_colour_brewer(palette = "Set1", name = "Calibration") +
+  labs(x = "Scored trials on items without parameters", y = NULL,
+       title = "Scored trials on items without parameters") +
+  theme(legend.position = "bottom")
+```
+
+::: {.callout-note collapse="true"}
+## Table: items without parameters
+
+```{r}
+#| label: tbl-missing-reasons
+#| tbl-cap: "Items in the scored data that have no parameters, by why: the item wasn't in the data the calibration was fit on, or its responses there didn't vary (all right or all wrong), so it was dropped before fitting."
+reason_summary |>
+  mutate(value = glue("{items} items, {fmt_n(trials)} trials")) |>
+  select(Calibration = calibration, Data = data, reason, value) |>
+  pivot_wider(names_from = reason, values_from = value, values_fill = "–") |>
+  arrange(Calibration, Data) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-missing-items
+#| tbl-cap: "The items without parameters with the most scored trials on D1 (all four datasets)."
+items_missing |>
+  filter(data == "D1") |>
+  summarise(trials = sum(n_trials), .by = c(calibration, task, item_uid, reason)) |>
+  slice_max(trials, n = 10, by = calibration) |>
+  select(Calibration = calibration, Task = task, Item = item_uid, Reason = reason, `Scored trials` = trials) |>
+  kable()
+```
+:::
+
+### How much item parameters shift
+
+For the items two calibrations share, the difficulty shift splits into a mean
+shift, which is mostly the scale's origin moving, and each item's shift relative
+to that mean, which is how much items move against each other.
+
+```{r}
+#| label: fig-item-shifts
+#| fig-cap: !expr glue("Median absolute shift in item difficulty between two calibrations, relative to the mean shift (all four datasets; by-language tasks per language). N0 vs R0 shifts by a median of {f2(median(pipeline_shift$median_abs_rel_shift))} logits across tasks; {latest} vs N0 by {f2(median(data_shift$median_abs_rel_shift))}. Open points compare different model types (Rasch and 2PL), whose difficulties are in different units.")
+#| fig-width: 10
+#| fig-height: 5
+item_shifts |>
+  ggplot(aes(median_abs_rel_shift, fct_rev(label), colour = comparison, shape = same_type)) +
+  geom_point(size = 2.5, position = position_dodge(width = .5)) +
+  scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), guide = "none") +
+  scale_colour_brewer(palette = "Set1", name = NULL) +
+  labs(x = "Median absolute shift relative to the mean (logits)", y = NULL,
+       title = "Item difficulty shifts between calibrations") +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: tbl-item-top-shifts
+#| tbl-cap: !expr glue("The 20 items whose difficulty shifts most between R0 and {latest}, relative to their task's mean shift (logits). Tasks whose model type changes ({paste(changed$task, collapse = ', ')}) are left out, since their difficulties are in different units.")
+item_pairs |>
+  filter(calibration == latest, vs == "R0",
+         !as.character(task) %in% as.character(changed$task)) |>
+  mutate(shift = difficulty - difficulty_prev,
+         relative = shift - mean(shift), .by = c(task, subset)) |>
+  slice_max(abs(relative), n = 20) |>
+  transmute(Task = label, Item = item, R0 = f2(difficulty_prev), !!latest := f2(difficulty),
+            `Shift relative to the task's mean` = f2(relative),
+            `Responses (R0)` = fmt_n(n_responses_prev), !!glue("Responses ({latest})") := fmt_n(n_responses)) |>
+  kable()
+```
+
+::: {.callout-note collapse="true"}
+## Item difficulties, N1 against R0
+
+```{r}
+#| label: fig-item-pairs
+#| fig-cap: !expr glue("Item difficulty under {latest} against R0, for the items both have. The dotted line is equality.")
+#| fig-width: 10
+#| fig-height: 8
+item_pairs |>
+  filter(calibration == latest, vs == "R0") |>
+  ggplot(aes(difficulty_prev, difficulty)) +
+  facet_wrap(vars(label), scales = "free") +
+  geom_abline(slope = 1, intercept = 0, colour = "grey60", linetype = "dotted") +
+  geom_point(alpha = .5, size = 1) +
+  labs(x = "Difficulty under R0", y = glue("Difficulty under {latest}"))
+```
+
+```{r}
+#| label: tbl-item-shifts
+#| tbl-cap: "Item parameter shifts between calibrations, for the items both have: correlation of difficulties, mean shift, median absolute shift relative to the mean, items moving more than 0.5 logits relative to the mean, and correlation of slopes (2PL models only)."
+item_shifts |>
+  transmute(Comparison = comparison, Task = label, Items = n_items,
+            `r (difficulty)` = sprintf("%.3f", r_difficulty), `Mean shift` = f2(mean_shift),
+            `Median relative shift` = f2(median_abs_rel_shift), `Items moving > 0.5` = moved,
+            `r (slope)` = if_else(is.na(r_slope), "–", f2(r_slope))) |>
+  arrange(Task, Comparison) |>
+  kable()
+```
+:::
+
+## Appendix: data and scale
+
+::: {.callout-note collapse="true"}
+## Runs used for fitting
+
+```{r}
+#| label: tbl-counts
+#| tbl-cap: "Runs used for fitting, after all exclusions, by the data each calibration was fit on."
+counts <- read_fit_data_metric("counts")
+counts |>
+  filter(step == "RT filter + item exclusions") |>
+  mutate(dataset = dataset_names[as.character(dataset)]) |>
+  select(fit_data, Task = task, Dataset = dataset, runs) |>
+  pivot_wider(names_from = fit_data, values_from = runs) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-attrition
+#| tbl-cap: "Runs / trials / items at each filtering step, in the latest data. The RT filter and the item exclusions are counted together."
+counts |>
+  filter(fit_data == last(levels(fit_data))) |>
+  mutate(step = fct_inorder(str_to_sentence(step)), value = glue("{fmt_n(runs)} / {fmt_n(trials)} / {items}"),
+         dataset = dataset_names[as.character(dataset)]) |>
+  select(Task = task, Dataset = dataset, step, value) |>
+  pivot_wider(names_from = step, values_from = value) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+:::
+
+::: {.callout-note collapse="true"}
+## Floor, ceiling and coverage
+
+```{r}
+#| label: tbl-floor-ceiling
+#| tbl-cap: "Share of runs with every item wrong / every item right, by data."
+read_fit_data_metric("floor_ceiling") |>
+  mutate(value = glue("{fmt_pct(floor)} / {fmt_pct(ceiling)}"), dataset = dataset_names[as.character(dataset)]) |>
+  select(Data = fit_data, Task = task, dataset, value) |>
+  pivot_wider(names_from = dataset, values_from = value) |>
+  arrange(Task, Data) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-coverage
+#| tbl-cap: "Share of scored trials whose item is in the calibration's model (runs left unscored because none of their items is)."
+read_metric("coverage") |>
+  mutate(condition = glue("{calibration}→{data}"),
+         value = glue("{fmt_pct(trials_in_model)} ({n_unscored})"),
+         dataset = dataset_names[as.character(dataset)]) |>
+  select(Task = task, Dataset = dataset, condition, value) |>
+  pivot_wider(names_from = condition, values_from = value) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+:::
+
+::: {.callout-note collapse="true"}
+## Group means and variances, shared items, item health
+
+```{r}
+#| label: tbl-group-pars
+#| tbl-cap: "Latent mean / variance of each dataset (Leipzig is fixed at N(0, 1))."
+read_metric("group_pars") |>
+  filter(group != "all") |>
+  mutate(value = glue("{f2(mean)} / {f2(var)}"), group = dataset_names[group]) |>
+  select(Task = task, Calibration = calibration, group, value) |>
+  pivot_wider(names_from = group, values_from = value) |>
+  arrange(Task, Calibration) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-shared-items
+#| tbl-cap: "Items every dataset answered (used to compare invariance levels), out of all items."
+read_metric("shared_items") |>
+  mutate(value = glue("{n_shared} of {n_items}")) |>
+  select(Task = task, calibration, value) |>
+  pivot_wider(names_from = calibration, values_from = value) |>
+  arrange(Task) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-item-health
+#| tbl-cap: "Item × dataset cells with fewer than 100 responses, and items with |intercept| > 8."
+read_metric("item_health") |>
+  summarise(items = max(n_items), low_n = sum(low_n), extreme_d = sum(extreme_d),
+            .by = c(calibration, task)) |>
+  transmute(Task = task, Calibration = calibration, Items = items,
+            `Cells under 100 responses` = low_n, `|intercept| > 8` = extreme_d) |>
+  arrange(Task, Calibration) |>
+  kable()
+```
+:::
+
+## Revision history
+
+- **2026-11-12 (study check).** Added Hearts and Flowers results by form, labelled
+  Stories' 3-story runs as their own form in retest, and noted that the Stories
+  invariance test doesn't reach stories 13–18.
+- **2026-11-12 (item shifts).** The items section moved below model fit, with
+  item parameter shifts between calibrations.
+- **2026-11-12 (age trends).** The paper-figure age trend lines are drawn on the
+  score scale instead of the z-score scale.
+- **2026-11-12 (later retest).** Added retest of children's second and third runs.
+- **2026-11-12 (paper figures).** Added the tasks paper's age-trend and retest
+  figures under R0 and N1.
+- **2026-11-12 (items).** Added the items in each calibration's models, and the
+  scored items without parameters and why.
+- **2026-11-12 (later).** Setup moved ahead of the findings, with separate data and
+  model tables, the staged design, and the pipeline changes behind R0 vs N0. New
+  finding on how little the metrics depend on the calibration.
+- **2026-11-12.** N0 and N1 refit with the memory exclusions, three below-chance
+  exclusions and separate Hearts and Flowers v2 items. Every calibration is now
+  scored on both D0 and D1, replacing the earlier comparison of each stage's own
+  data with a fixed sample. The labels R0, N0, N1, D0 and D1 replace stage
+  numbers. Plots use the levante-analysis dataset palette.
+- **2026-11-11.** First version (stages 0, 1a, 1b), before the memory and
+  Hearts and Flowers changes.

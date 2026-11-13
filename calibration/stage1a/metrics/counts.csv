@@ -1,0 +1,189 @@
+task,dataset,step,runs,trials,items
+math,pilot_uniandes_co_bogota,raw,1319,96896,173
+tom,pilot_uniandes_co_bogota,raw,257,15388,0
+sre,pilot_uniandes_co_bogota,raw,870,36875,0
+trog,pilot_uniandes_co_bogota,raw,599,32786,96
+sds,pilot_uniandes_co_bogota,raw,259,11761,0
+vocab,pilot_uniandes_co_bogota,raw,408,27054,146
+mrot,pilot_uniandes_co_bogota,raw,560,28790,21
+hf,pilot_uniandes_co_bogota,raw,543,36393,4
+matrix,pilot_uniandes_co_bogota,raw,563,14067,79
+swr,pilot_uniandes_co_bogota,raw,905,110351,0
+pa,pilot_uniandes_co_bogota,raw,704,15681,0
+mg,pilot_uniandes_co_bogota,raw,563,12723,23
+vocab,pilot_uniandes_co_rural,raw,498,31155,293
+math,pilot_uniandes_co_rural,raw,817,53343,197
+mrot,pilot_uniandes_co_rural,raw,390,11437,46
+tom,pilot_uniandes_co_rural,raw,126,3242,1
+matrix,pilot_uniandes_co_rural,raw,409,14882,81
+trog,pilot_uniandes_co_rural,raw,405,19237,88
+sre,pilot_uniandes_co_rural,raw,645,27654,0
+swr,pilot_uniandes_co_rural,raw,681,82798,0
+pa,pilot_uniandes_co_rural,raw,773,18975,0
+mg,pilot_uniandes_co_rural,raw,376,9628,23
+sds,pilot_uniandes_co_rural,raw,24,1341,0
+hf,pilot_uniandes_co_rural,raw,282,19148,4
+math,pilot_mpieva_de_main,raw,584,50782,344
+mg,pilot_mpieva_de_main,raw,566,14383,16
+swr,pilot_mpieva_de_main,raw,201,23465,0
+trog,pilot_mpieva_de_main,raw,426,26105,80
+vocab,pilot_mpieva_de_main,raw,516,37919,126
+tom,pilot_mpieva_de_main,raw,583,18096,34
+sre,pilot_mpieva_de_main,raw,187,9071,0
+sds,pilot_mpieva_de_main,raw,615,40072,27
+mrot,pilot_mpieva_de_main,raw,578,26698,51
+hf,pilot_mpieva_de_main,raw,570,37836,4
+matrix,pilot_mpieva_de_main,raw,569,17911,159
+tom,pilot_western_ca_main,raw,245,8158,54
+math,pilot_western_ca_main,raw,403,25699,328
+matrix,pilot_western_ca_main,raw,377,12617,81
+mrot,pilot_western_ca_main,raw,368,15013,63
+sds,pilot_western_ca_main,raw,377,21046,27
+trog,pilot_western_ca_main,raw,326,14480,85
+vocab,pilot_western_ca_main,raw,343,18920,289
+mg,pilot_western_ca_main,raw,401,10574,22
+hf,pilot_western_ca_main,raw,387,25534,4
+pa,pilot_western_ca_main,raw,299,14696,0
+sre,pilot_western_ca_main,raw,167,9888,0
+swr,pilot_western_ca_main,raw,147,17255,0
+math,pilot_uniandes_co_rural,run exclusions,755,41493,179
+math,pilot_uniandes_co_bogota,run exclusions,1080,73138,217
+math,pilot_mpieva_de_main,run exclusions,508,42374,365
+math,pilot_western_ca_main,run exclusions,332,17582,295
+hf,pilot_uniandes_co_bogota,run exclusions,519,30674,4
+hf,pilot_mpieva_de_main,run exclusions,545,32320,4
+hf,pilot_western_ca_main,run exclusions,360,21791,4
+hf,pilot_uniandes_co_rural,run exclusions,270,16143,4
+matrix,pilot_mpieva_de_main,run exclusions,496,15845,157
+matrix,pilot_western_ca_main,run exclusions,280,8871,78
+matrix,pilot_uniandes_co_bogota,run exclusions,386,10604,78
+matrix,pilot_uniandes_co_rural,run exclusions,323,11445,78
+mg,pilot_uniandes_co_rural,run exclusions,314,6126,23
+mg,pilot_uniandes_co_bogota,run exclusions,384,7721,23
+mg,pilot_mpieva_de_main,run exclusions,524,11272,26
+mg,pilot_western_ca_main,run exclusions,328,7328,26
+mrot,pilot_uniandes_co_bogota,run exclusions,476,24891,16
+mrot,pilot_mpieva_de_main,run exclusions,453,19908,12
+mrot,pilot_western_ca_main,run exclusions,310,11945,24
+mrot,pilot_uniandes_co_rural,run exclusions,335,9460,12
+pa,pilot_uniandes_co_rural,run exclusions,731,14240,53
+pa,pilot_uniandes_co_bogota,run exclusions,591,11760,53
+pa,pilot_western_ca_main,run exclusions,251,12317,57
+sds,pilot_uniandes_co_bogota,run exclusions,242,9395,15
+sds,pilot_mpieva_de_main,run exclusions,521,33454,15
+sds,pilot_western_ca_main,run exclusions,226,10756,15
+sds,pilot_uniandes_co_rural,run exclusions,20,1228,15
+sre,pilot_uniandes_co_rural,run exclusions,584,24247,376
+sre,pilot_uniandes_co_bogota,run exclusions,813,32207,376
+sre,pilot_mpieva_de_main,run exclusions,179,8250,200
+sre,pilot_western_ca_main,run exclusions,108,8378,576
+swr,pilot_uniandes_co_rural,run exclusions,638,76536,469
+swr,pilot_uniandes_co_bogota,run exclusions,848,101760,469
+swr,pilot_mpieva_de_main,run exclusions,184,22080,570
+swr,pilot_western_ca_main,run exclusions,134,16008,546
+tom,pilot_mpieva_de_main,run exclusions,494,14524,38
+tom,pilot_western_ca_main,run exclusions,224,6578,38
+tom,pilot_uniandes_co_bogota,run exclusions,241,6236,27
+tom,pilot_uniandes_co_rural,run exclusions,91,2731,38
+trog,pilot_mpieva_de_main,run exclusions,413,25039,99
+trog,pilot_western_ca_main,run exclusions,308,13851,96
+trog,pilot_uniandes_co_bogota,run exclusions,562,31319,95
+trog,pilot_uniandes_co_rural,run exclusions,383,18007,98
+vocab,pilot_mpieva_de_main,run exclusions,493,35639,162
+vocab,pilot_western_ca_main,run exclusions,309,17282,162
+vocab,pilot_uniandes_co_bogota,run exclusions,357,21643,162
+vocab,pilot_uniandes_co_rural,run exclusions,432,26968,162
+math,pilot_uniandes_co_rural,few valid trials,755,41493,179
+math,pilot_uniandes_co_bogota,few valid trials,1080,73138,217
+math,pilot_mpieva_de_main,few valid trials,508,42374,365
+math,pilot_western_ca_main,few valid trials,332,17582,295
+hf,pilot_uniandes_co_bogota,few valid trials,519,30674,4
+hf,pilot_mpieva_de_main,few valid trials,545,32320,4
+hf,pilot_western_ca_main,few valid trials,360,21791,4
+hf,pilot_uniandes_co_rural,few valid trials,270,16143,4
+matrix,pilot_mpieva_de_main,few valid trials,488,15752,157
+matrix,pilot_western_ca_main,few valid trials,272,8773,78
+matrix,pilot_uniandes_co_bogota,few valid trials,378,10500,78
+matrix,pilot_uniandes_co_rural,few valid trials,316,11372,78
+mg,pilot_uniandes_co_rural,few valid trials,310,6085,23
+mg,pilot_uniandes_co_bogota,few valid trials,377,7641,23
+mg,pilot_mpieva_de_main,few valid trials,518,11206,26
+mg,pilot_western_ca_main,few valid trials,327,7318,26
+mrot,pilot_uniandes_co_bogota,few valid trials,474,24850,16
+mrot,pilot_mpieva_de_main,few valid trials,452,19898,12
+mrot,pilot_western_ca_main,few valid trials,310,11945,24
+mrot,pilot_uniandes_co_rural,few valid trials,330,9408,12
+pa,pilot_uniandes_co_rural,few valid trials,730,14230,53
+pa,pilot_uniandes_co_bogota,few valid trials,591,11760,53
+pa,pilot_western_ca_main,few valid trials,251,12317,57
+sds,pilot_uniandes_co_bogota,few valid trials,241,9384,15
+sds,pilot_mpieva_de_main,few valid trials,521,33454,15
+sds,pilot_western_ca_main,few valid trials,226,10756,15
+sds,pilot_uniandes_co_rural,few valid trials,20,1228,15
+sre,pilot_uniandes_co_rural,few valid trials,579,24064,376
+sre,pilot_uniandes_co_bogota,few valid trials,812,32067,376
+sre,pilot_mpieva_de_main,few valid trials,179,8250,200
+sre,pilot_western_ca_main,few valid trials,108,8378,576
+swr,pilot_uniandes_co_rural,few valid trials,638,76536,469
+swr,pilot_uniandes_co_bogota,few valid trials,848,101760,469
+swr,pilot_mpieva_de_main,few valid trials,184,22080,570
+swr,pilot_western_ca_main,few valid trials,134,16008,546
+tom,pilot_mpieva_de_main,few valid trials,494,14524,38
+tom,pilot_western_ca_main,few valid trials,224,6578,38
+tom,pilot_uniandes_co_bogota,few valid trials,229,6150,27
+tom,pilot_uniandes_co_rural,few valid trials,91,2731,38
+trog,pilot_mpieva_de_main,few valid trials,412,25030,99
+trog,pilot_western_ca_main,few valid trials,307,13841,96
+trog,pilot_uniandes_co_bogota,few valid trials,561,31310,95
+trog,pilot_uniandes_co_rural,few valid trials,378,17962,98
+vocab,pilot_mpieva_de_main,few valid trials,493,35639,162
+vocab,pilot_western_ca_main,few valid trials,309,17282,162
+vocab,pilot_uniandes_co_bogota,few valid trials,355,21623,162
+vocab,pilot_uniandes_co_rural,few valid trials,431,26958,162
+math,pilot_uniandes_co_rural,RT filter + item exclusions,755,40905,173
+math,pilot_uniandes_co_bogota,RT filter + item exclusions,1080,71797,209
+math,pilot_mpieva_de_main,RT filter + item exclusions,508,41637,361
+math,pilot_western_ca_main,RT filter + item exclusions,332,17326,294
+matrix,pilot_mpieva_de_main,RT filter + item exclusions,488,13902,149
+matrix,pilot_western_ca_main,RT filter + item exclusions,272,6768,70
+matrix,pilot_uniandes_co_bogota,RT filter + item exclusions,378,8184,70
+matrix,pilot_uniandes_co_rural,RT filter + item exclusions,316,8859,70
+mg,pilot_uniandes_co_rural,RT filter + item exclusions,310,6064,22
+mg,pilot_uniandes_co_bogota,RT filter + item exclusions,377,7482,22
+mg,pilot_mpieva_de_main,RT filter + item exclusions,518,10978,24
+mg,pilot_western_ca_main,RT filter + item exclusions,327,7255,22
+mrot,pilot_uniandes_co_bogota,RT filter + item exclusions,474,24386,16
+mrot,pilot_mpieva_de_main,RT filter + item exclusions,452,19642,12
+mrot,pilot_western_ca_main,RT filter + item exclusions,310,11456,24
+mrot,pilot_uniandes_co_rural,RT filter + item exclusions,330,9164,12
+pa,pilot_uniandes_co_rural,RT filter + item exclusions,730,14186,53
+pa,pilot_uniandes_co_bogota,RT filter + item exclusions,591,11753,53
+pa,pilot_western_ca_main,RT filter + item exclusions,251,12296,57
+sre,pilot_uniandes_co_rural,RT filter + item exclusions,579,18057,376
+sre,pilot_uniandes_co_bogota,RT filter + item exclusions,812,28591,376
+sre,pilot_mpieva_de_main,RT filter + item exclusions,179,8036,200
+sre,pilot_western_ca_main,RT filter + item exclusions,108,7717,529
+swr,pilot_uniandes_co_rural,RT filter + item exclusions,638,70718,467
+swr,pilot_uniandes_co_bogota,RT filter + item exclusions,848,98353,467
+swr,pilot_mpieva_de_main,RT filter + item exclusions,184,21875,570
+swr,pilot_western_ca_main,RT filter + item exclusions,134,15578,546
+trog,pilot_mpieva_de_main,RT filter + item exclusions,412,24419,97
+trog,pilot_western_ca_main,RT filter + item exclusions,307,13589,94
+trog,pilot_uniandes_co_bogota,RT filter + item exclusions,561,30409,91
+trog,pilot_uniandes_co_rural,RT filter + item exclusions,378,16734,91
+vocab,pilot_mpieva_de_main,RT filter + item exclusions,493,34230,156
+vocab,pilot_western_ca_main,RT filter + item exclusions,309,16740,157
+vocab,pilot_uniandes_co_bogota,RT filter + item exclusions,355,20135,150
+vocab,pilot_uniandes_co_rural,RT filter + item exclusions,431,25434,152
+hf,pilot_uniandes_co_bogota,RT filter + item exclusions,519,30669,10
+hf,pilot_mpieva_de_main,RT filter + item exclusions,545,32320,10
+hf,pilot_western_ca_main,RT filter + item exclusions,360,21787,24
+hf,pilot_uniandes_co_rural,RT filter + item exclusions,270,16142,10
+sds,pilot_uniandes_co_bogota,RT filter + item exclusions,241,6959,30
+sds,pilot_mpieva_de_main,RT filter + item exclusions,521,30516,32
+sds,pilot_western_ca_main,RT filter + item exclusions,226,9567,35
+sds,pilot_uniandes_co_rural,RT filter + item exclusions,20,1177,24
+tom,pilot_mpieva_de_main,RT filter + item exclusions,494,13388,84
+tom,pilot_western_ca_main,RT filter + item exclusions,224,5943,77
+tom,pilot_uniandes_co_bogota,RT filter + item exclusions,229,5448,24
+tom,pilot_uniandes_co_rural,RT filter + item exclusions,91,2521,82

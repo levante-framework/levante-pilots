@@ -8,7 +8,10 @@ library(levantemodels)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
 source(here("plot_settings.R"))
-regdir <- here("02_scoring_outputs", "model_registry")
+source(here("calibration/stages.R"))
+check_packages()
+
+regdir <- stage_path("02_scoring_outputs", "model_registry")
 ```
 
 ```{r}
@@ -137,6 +140,45 @@ mods_best_configural <- mods_coded |>
 ```
 
 ```{r}
+# selection rule (see CALIBRATION_PLAN.md): lowest BIC among multigroup models
+# on overlap items; tasks where configural wins (or that only have by-language
+# models) use by-language models, with the itemtype that has the lowest BIC
+# summed over languages
+mod_selection <- mods_overlap |>
+  filter(model_set == "multigroup_dataset") |>
+  group_by(task) |>
+  mutate(delta_bic = BIC - min(BIC)) |>
+  ungroup()
+
+mods_best_multigroup <- mod_selection |>
+  filter(delta_bic == 0, !(task %in% by_lang_tasks$task)) |>
+  mutate(subset = "all_items")
+
+mods_best_lang <- mods_coded |>
+  filter(model_set == "by_language", task %in% by_lang_tasks$task) |>
+  group_by(task, itemtype) |>
+  mutate(total_bic = sum(BIC)) |>
+  group_by(task) |>
+  filter(total_bic == min(total_bic)) |>
+  ungroup()
+
+# flag where the selected model differs from the production scoring table
+production <- cached("scoring_table_v2_4", fetch_scoring_table(version = "v2_4")) |>
+  distinct(task = item_task, model_set, itemtype, invariance) |>
+  mutate(invariance = replace_na(invariance, "")) |>
+  rename_with(\(x) paste0("v2_4_", x), -task)
+
+mods_best <- bind_rows(mods_best_multigroup, mods_best_lang) |>
+  select(task, model_set, subset, itemtype, nfact, invariance) |>
+  left_join(production, by = "task") |>
+  mutate(differs_from_v2_4 = model_set != v2_4_model_set |
+           itemtype != v2_4_itemtype | invariance != v2_4_invariance)
+
+write_rds(mod_selection, stage_path("02_scoring_outputs", "mod_selection.rds"))
+write_rds(mods_best, stage_path("02_scoring_outputs", "mods_best.rds"))
+```
+
+```{r}
 # mods_objs <- mods_coded |> mutate(mod = map(mod_rec, model_from_record))
 
 mods_scalar <- mods_coded |>
@@ -176,7 +218,7 @@ mod_stats <- mods_overlap |> nest(overlap_bic = -task) |>
   full_join(mods_lang_rxx |> nest(lang_rxx = -task)) |>
   mutate(by_lang = task %in% by_lang_tasks$task, .after = task)
 
-write_rds(mod_stats, here("02_scoring_outputs", "mod_stats.rds"), compress = "gz")
+write_rds(mod_stats, stage_path("02_scoring_outputs", "mod_stats.rds"), compress = "gz")
 
 # task_rxx <- bind_rows(mods_group_rxx, mods_lang_rxx)
 # write_rds(task_rxx, here("02_scoring_outputs", "task_rxx.rds"))

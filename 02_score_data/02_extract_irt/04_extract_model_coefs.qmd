@@ -5,19 +5,23 @@ library(glue)
 library(rlang)
 library(mirt)
 
-source(here("02_score_data/02_fit_irt/registry_helper.R"))
+source(here("02_score_data/02_extract_irt/registry_helper.R"))
+source(here("calibration/stages.R"))
+check_packages()
+
+regdir <- stage_path("02_scoring_outputs", "model_registry")
 ```
 
 ```{r}
 # read in all models in registry
-mods_coded <- list_models() |> load_models() |> code_models()
+mods_coded <- list_models(regdir) |> load_models(regdir) |> code_models()
 
 all_coefs <- mods_coded |>
   mutate(coefs = map(mod_rec, levantemodels::mod_coefs)) |>
   select(task, model_set, subset, itemtype, nfact, invariance, coefs) |>
   unnest(coefs)
 
-write_rds(all_coefs, here("02_scoring_outputs/all_coefs.rds"), compress = "gz")
+write_rds(all_coefs, stage_path("02_scoring_outputs/all_coefs.rds"), compress = "gz")
 ```
 
 ```{r}

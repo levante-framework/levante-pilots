@@ -16,3 +16,14 @@ data_raw/
 
 01_fetched_data/
 02_scoring_outputs/model_registry*/
+# calibration stages: keep manifests, metrics and config; data and registries stay local
+calibration/*/01_fetched_data
+calibration/*/02_scoring_outputs/
+calibration/*/model_registry
+
+/.quarto/
+**/*.quarto_ipynb
+calibration/cache/
+calibration/*/02_scoring_outputs/model_registry
+calibration/archive_*/
+03_summaries/calibration/calibration_report.html

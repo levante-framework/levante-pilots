@@ -6232,6 +6232,17 @@
       "Repository": "CRAN",
       "Encoding": "UTF-8"
     },
+    "levantemodels": {
+      "Package": "levantemodels",
+      "Version": "0.1.0",
+      "Source": "GitHub",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "levante-framework",
+      "RemoteRepo": "levantemodels",
+      "RemoteRef": "897e8b26c6cd5d753ce74685d9a436de4098a644",
+      "RemoteSha": "897e8b26c6cd5d753ce74685d9a436de4098a644"
+    },
     "lifecycle": {
       "Package": "lifecycle",
       "Version": "1.0.5",
@@ -6941,7 +6952,7 @@
     },
     "mirt": {
       "Package": "mirt",
-      "Version": "1.46.1",
+      "Version": "1.48.4",
       "Source": "Repository",
       "Type": "Package",
       "Title": "Multidimensional Item Response Theory",
@@ -6994,12 +7005,16 @@
       ],
       "License": "GPL (>= 3)",
       "Encoding": "UTF-8",
-      "Repository": "CRAN",
       "Maintainer": "Phil Chalmers <rphilip.chalmers@gmail.com>",
       "URL": "https://philchalmers.github.io/mirt/, https://github.com/philchalmers/mirt/wiki, https://groups.google.com/forum/#!forum/mirt-package",
       "BugReports": "https://github.com/philchalmers/mirt/issues?state=open",
-      "RoxygenNote": "7.3.3",
       "Config/testthat/edition": "3",
+      "Config/roxygen2/version": "8.1.1",
+      "Config/pak/sysreqs": "cmake make libuv1-dev libx11-dev",
+      "Repository": "https://philchalmers.r-universe.dev",
+      "RemoteUrl": "https://github.com/philchalmers/mirt",
+      "RemoteRef": "HEAD",
+      "RemoteSha": "b8d16ef137a9b61b2ef16133719b93cef8578715",
       "NeedsCompilation": "yes",
       "Author": "Phil Chalmers [aut, cre] (ORCID: <https://orcid.org/0000-0001-5332-2810>), Joshua Pritikin [ctb], Alexander Robitzsch [ctb], Mateusz Zoltak [ctb], KwonHyun Kim [ctb], Carl F. Falk [ctb], Adam Meade [ctb], Lennart Schneider [ctb], David King [ctb], Chen-Wei Liu [ctb], Ogreden Oguzhan [ctb], Samuel Huang [ctb]"
     },

@@ -1,14 +1,15 @@
 ```{r load-data}
 library(tidyverse)
-library(glue)
 library(here)
-library(redivis)
 library(levantemodels)
 
-run_data <- read_rds(here(glue("01_fetched_data/run_data.rds")))
-participants <- read_rds(here(glue("01_fetched_data/participants.rds")))
-trial_data <- read_rds(here(glue("01_fetched_data/trial_data.rds")))
-trials_prelim <- read_rds(here(glue("01_fetched_data/trials_prelim.rds")))
+source(here("calibration/stages.R"))
+check_packages()
+
+run_data <- read_rds(stage_path("01_fetched_data/run_data.rds"))
+participants <- read_rds(stage_path("01_fetched_data/participants.rds"))
+trial_data <- read_rds(stage_path("01_fetched_data/trial_data.rds"))
+trials_prelim <- read_rds(stage_path("01_fetched_data/trials_prelim.rds"))
 ```
 
 ```{r}
@@ -107,27 +108,50 @@ trial_data_filtered <- trial_data_valid |>
   filter(!ex_few_valid_trials)
 
 # do various trial-level recoding of items/correctness
+# (H&F is recoded by form: v1, or v2 with response windows)
 trial_data_coded <- trial_data_filtered |>
   left_join(participants |> select(user_id, team, dataset), by = "user_id") |>
   relocate(team, dataset, .after = redivis_source) |>
+  left_join(hf_forms(run_data, trial_data), by = "run_id") |>
   recode_trials()
 
-# exclude items that are marked for exclusion
-exclusions <- redivis$organization("levante")$dataset("levante_metadata_items:czjv")$table("exclusions:0b5t")$to_tibble()
-trial_data_included <- trial_data_coded |> anti_join(exclusions)
+# exclude items that are marked for exclusion (scoped by dataset, language, date)
+exclusions_version <- stage_settings()$exclusions_version
+exclusions <- cached(paste0("exclusions_", exclusions_version),
+                     fetch_exclusions(version = exclusions_version))
+if (!is.null(stage_settings()$local_exclusions)) {
+  exclusions <- bind_rows(
+    exclusions,
+    read_csv(here(stage_settings()$local_exclusions), col_types = cols(.default = "c")))
+}
+trial_data_included <- trial_data_coded |> apply_exclusions(exclusions)
+update_manifest(exclusions_version = stage_settings()$exclusions_version,
+                local_exclusions = stage_settings()$local_exclusions)
+```
+
+```{r}
+# number of trials removed by each exclusion record
+# (a record that removes nothing is either expected or a typo in Airtable)
+exclusion_matches <- exclusions |>
+  mutate(removes = map_int(seq_len(n()), \(i) {
+    nrow(trial_data_coded) -
+      nrow(suppressMessages(apply_exclusions(trial_data_coded, exclusions[i, ])))
+  }))
+write_csv(exclusion_matches, stage_path("exclusion_matches.csv"))
+exclusion_matches |> filter(removes == 0)
 ```
 
 ```{r}
 runs_filtered_trials <- runs_filtered |>
   inner_join(trial_data_filtered |> distinct(run_id, ex_few_valid_trials))
-write_rds(runs_filtered_trials, here("01_fetched_data/runs_filtered_trials.rds"),
+write_rds(runs_filtered_trials, stage_path("01_fetched_data/runs_filtered_trials.rds"),
           compress = "gz")
 
 run_exclusions <- runs_coded |>
   select(redivis_source, dataset, task_id, user_id, run_id, starts_with("ex_")) |>
   left_join(runs_coded_dup |> select(run_id, ex_duplicate)) |>
   left_join(trial_data_valid |> distinct(run_id, ex_few_valid_trials))
-write_rds(run_exclusions, here("01_fetched_data/run_exclusions.rds"),
+write_rds(run_exclusions, stage_path("01_fetched_data/run_exclusions.rds"),
           compress = "gz")
 ```
 
@@ -136,6 +160,6 @@ task_data_nested <- trial_data_included |>
   select(-ex_few_valid_trials) |>
   nest(data = -c(item_task, team, dataset, language))
 
-write_rds(task_data_nested, here("01_fetched_data/task_data_nested.rds"),
+write_rds(task_data_nested, stage_path("01_fetched_data/task_data_nested.rds"),
           compress = "gz")
 ```

@@ -19,11 +19,7 @@ project:
     - 02_score_data/02_extract_irt/02_compare_models.qmd
     - 02_score_data/02_extract_irt/03_extract_model_scores.qmd
     - 02_score_data/02_extract_irt/04_extract_model_coefs.qmd
-    
-    # compute non-IRT scores (sumscores, CAT thetas, tasks with custom scoring)
-    # (saving various to scores/)
-    - 02_score_data/score_general.qmd
-  
-    # combine various score types into df with one score per run
-    # (save to scores/scores_combined)
-    - 02_score_data/combine_scores.qmd
+
+    # not part of the calibration flow (see CALIBRATION_PLAN.md):
+    # 02_score_data/score_general.qmd (non-IRT scores)
+    # 02_score_data/combine_scores.qmd (one score per run, for the tasks paper)

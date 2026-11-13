@@ -1,0 +1,459 @@
+# Recalibration plan (2026-11-10, updated 2026-11-12)
+
+This plan refits the LEVANTE IRT models with three kinds of change:
+- data collected since the last calibration;
+- the processing fixes in `levantemodels` (≥ 9b61429, now 897e8b2);
+- the item-level findings in `levante-analysis/register/fixes.csv`.
+
+The edits required in this repo are listed in `HANDOFF_item_exclusions.md`.
+The pipeline order is `_quarto.yml`. The baseline is the released models
+(R0, below).
+
+**Scope for now: the 4 pilot datasets.** The tasks paper uses them, so the
+models should be settled on them before other sites are added. Adding sites
+(D2, D3) is on hold.
+
+## Notation
+
+**Data** (raw versions of Bogotá, rural, DE, Western):
+
+| Label | Data | Last run per dataset |
+|---|---|---|
+| **D0** | the previously pinned versions: v15_0, v14_1, v14_1, v15_28 | 2025-11-05, 2025-11-14, 2026-03-31, 2026-07-30 |
+| **D1** | the versions as of 2026-11-10: v21_0, v20_1, v19_0, v19_5 | 2026-10-23 to 2026-11-08 |
+| D2 | D1 + rfp1, rfp2, partner_mpib and Cape Coast (on hold) | |
+| D3 | D2 + Boston, Sparklab, LangCog downex, Leuphana (on hold) | |
+
+**Calibrations** (a letter for the pipeline, a digit for the data):
+- **R0:** the released models (`levante_metadata_scoring:e97h:v2_4`), fit on
+  D0 with the released pipeline. They are identical to the August 2026 local
+  fit that the tasks paper uses (all 136 models, same parameters; checked
+  2026-11-11).
+- **N0, N1:** the new pipeline fit on D0 and D1 (later N2, N3). Once a new
+  calibration is released it becomes R1, and R0 keeps its name.
+
+**Conditions** are written `calibration→data`: the data being scored with a
+calibration's models. The scored data are always processed with the new
+pipeline. The one exception is the paper's R0→D0, which is kept only as a
+check that the metrics reproduce the paper.
+
+| Comparison | Conditions | Question |
+|---|---|---|
+| Code | R0→D0 vs N0→D0 | What do the processing and modeling changes do? |
+| New data | N0→D1 vs N1→D1 (or N0→D0 vs N1→D0) | How do the models change with the new data? |
+| Sample | N1→D0 vs N1→D1 | How does the new data change the metrics under the same models? |
+| Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+
+Where each one lives, in `calibration/`:
+
+| Directory | Contents |
+|---|---|
+| `stage0_local/` | R0 with the paper's inputs (D0, released processing, 212 Western runs missing; see `LEVANTE.md`) |
+| `stage0/` | R0 scored on D1 (`build_stage0.R`, no refit) |
+| `stage1a/` | N0 |
+| `stage1b/` | N1 |
+| `stage2a/`, `stage2b/` | data for N2 and N3 (fetched, not fit) |
+
+## The new pipeline
+
+Every N calibration includes these changes:
+- the SDS match-block fix and status/gate items;
+- the ToM uid and chance fixes;
+- the downex matrix uids;
+- exclusions v4_3;
+- the memory sparse-item exclusions and three below-chance exclusions;
+- Hearts & Flowers v2 as its own form.
+
+The H&F change is part of the pipeline, not a separate modeling stage, even
+though it barely touches D0 (23 v2 runs, all Western).
+
+**Memory sparse-item exclusions.**
+- **The rule:** exclude any item with fewer than 100 responses in the 4
+  pilot datasets combined. Repeated presentations share one difficulty (the
+  model string's `CONSTRAIN`, verified on every selected model 2026-11-11),
+  so responses are counted per item, summed over its repeats.
+- **What it removes, in D1:**
+  - both length-8 items (2 responses each);
+  - `backward_3grid_len7` (65 responses; 30 in D0);
+  - `backward_2grid_len7` (25 responses).
+
+  No other site has any length-8 responses.
+- **Where the rows live:** `calibration/exclusions_local.csv` (the
+  `local_exclusions` setting in `stages.R`). `02_scoring_prep.qmd` appends
+  them to exclusions v4_3. They should be added to the Airtable exclusions
+  table and the file removed.
+- **Not applied to other tasks** (decided 2026-11-12):
+  - **Matrix set 3** keeps its items, though 52 of 79 have under 100
+    responses. It is DE's retest set, so excluding it would leave DE's
+    matrix retest runs unscorable.
+  - **swr de-DE and en-US** keep theirs too. Almost every item is under 100,
+    as expected for a large bank of which each child sees a small subset.
+
+**Below-chance exclusions** (also in `exclusions_local.csv`). These come from
+a below-chance screen of D1 against `levante-analysis/register/fixes.csv`
+(2026-11-12):
+
+| Item | Language | Accuracy | n | Chance |
+|---|---|---|---|---|
+| `vocab_word_cloak` | es-CO | .05 | 515 | .25 |
+| `math_fraction_28_39_712` | es-CO | 0 | 32 | .25 |
+| `math_fraction_13_23_1` | es-CO | .13 | 127 | .25 |
+
+`math_fraction_28_39_712` was already excluded for de-DE. These rows are
+scoped to es-CO, where the evidence is; whether to extend them to es-AR (as
+v4_3 does for its Spanish rows) is for the upstream table.
+
+Other below-chance items stay in:
+- the es-CO swr words: in lexical decision this can be by design (register
+  row 19);
+- `tom_story13_reality_known_false_belief` in Spanish: the Stories study holds
+  it pending a translation check;
+- `matrix_set1_md_mat78` in es-CO: only marginally below chance (.22, p = .01).
+
+The rest of the register's recalibration rows are covered by v4_3 and the
+pipeline. The exceptions are rows 4, 10 and 33 (D2/D3, or the matrix
+retest-set linking) and row 20 (polygon keys, an item-bank check).
+
+**Hearts & Flowers v2** (levantemodels #41; follows
+`levante-analysis/studies/2026-10_hf-v2-redesign` §11):
+- **Form:** `hf_forms()` labels each run by its variant. A variant is v2 if
+  any of its runs has more than 32 mixed-block trials, or its first run is on
+  or after 2026-04-23. The two signals agree on every pilot variant. In D1,
+  1,786 H&F runs are v1 and 1,052 are v2 (26–55% per dataset).
+- **Coding:**
+  - v1, and v2's pure blocks, keep the 2 s cutoff. It is deliberate: it
+    makes the task harder to score at ceiling.
+  - v2's mixed trials are cut at their own window: 3, 2 and 1.5 s for
+    trials 1–16, 17–32 and 33–48.
+  - Timeouts score incorrect.
+- **Items:**
+  - the pure-block items are shared by both forms and anchor the scale,
+    coded the same way in both;
+  - v1's mixed items are unchanged;
+  - v2's mixed items are form-specific and split by window, e.g.
+    `hf_heartsflowers_heart_switch_v2_1500ms`.
+
+  Heart and flower trials remain separate items.
+- **Guessing floors:** in Rasch models, the v2 mixed items get estimated
+  floors, capped at chance (0.5). Each floor is shared across an item's
+  repeated columns and, in scalar models, across groups. On D1 they come out
+  at 0.5 for 3 s, .29–.46 for 2 s and .10–.44 for 1.5 s. In 2PL models the
+  floor stays at 0.5: with a free slope, the free floors went to 0.
+- **Caveat from the study:** the common scale holds from about age 7.
+  Cross-form comparisons for younger children aren't trustworthy.
+- **Production follow-up:** `score()` doesn't yet attach `hf_form`, so
+  production scoring would still code v2 runs as v1.
+
+## Setup
+
+### Environment
+
+- **levantemodels:** main at 897e8b2 (≥ 9b61429 plus #37, #38, #39, #41).
+- **mirt:** ≥ 1.48.4, which includes philchalmers/mirt@3505531. This Mac
+  can't build mirt from source (no gfortran toolchain: `emutls_w` not
+  found), so install the r-universe binary:
+
+  ```r
+  install.packages("mirt", repos = "https://philchalmers.r-universe.dev")
+  ```
+
+  Both are installed in the renv library and recorded in `renv.lock` with
+  `renv::record()`. Each manifest records them too.
+
+  The rest of the lockfile is stale: it was written under R 4.6.0 (this
+  machine has 4.5.3), it still lists `rlevante`, and many packages differ
+  from what is installed. A full `renv::snapshot()` is a separate cleanup.
+
+**What the mirt fix changes for us: nothing on current models.** The fix
+targets likelihood underflow for response patterns with several hundred or
+more items. Before the fix, such patterns gave NaN logLik/BIC/G2 and EAP
+scores, and were silently dropped from estimation. Checked 2026-11-10 on the
+local registry:
+- every model's BIC is finite;
+- every registry score is finite;
+- for 4 models (pa, vocab, mrot, tom), mirt 1.46.1 and 1.48.4 give
+  identical logLik and EAP differences under 4e-15.
+
+Our runs are well under 200 items each. So the update is a guard, not a
+source of new statistics. It matters if longer patterns ever appear, e.g.
+pooled multi-wave data.
+
+### Pipeline fixes
+
+| # | File | Fix | Status |
+|---|---|---|---|
+| P1 | `01_fetch_task_data.qmd` | `response_type` → `response_source`. `dataset_spec` comes from the stage config. Keep `remove_invalid_trials = FALSE` | done |
+| P2 | `02_scoring_prep.qmd` | Replace the natural `anti_join(exclusions)` with `fetch_exclusions(version = "v4_3")` + `apply_exclusions()`, plus the local exclusions. Save the record-match check as `exclusion_matches.csv` | done |
+| P3 | `01_fit_irt_modular.qmd` | Remove the duplicate serial `tom` refit and `sre` from `irt_tasks`. For N2/N3, fit {Rasch, 2PL} × scalar on all datasets. The invariance test (configural vs metric vs scalar) stays on the 4 pilot datasets (see P8) | done (N2/N3 part pending) |
+| P4 | `02_compare_models.qmd` | Codify selection (below) and write `mods_best.rds` | done |
+| P5 | `04_extract_model_coefs.qmd` | Fix the `registry_helper.R` path and pass `regdir` to `list_models()` / `load_models()` | done |
+| P6 | `_quarto.yml` | Drop `score_general.qmd` and `combine_scores.qmd` from the calibration flow. Both are broken (`site`, `runs_filtered` and `cat_tasks` are undefined, and the SRE formula is stale), and the metrics come from registry scores. Leave the files for the paper | done |
+| P7 | levantemodels | `fit_task_models_multigroup(reference_group =)`, plus `model_from_record()` keeping the fitted group order (#37). Pass `pilot_mpieva_de_main` from N2 on. For N0/N1 it is already the alphabetically first group | done |
+| P8 | levantemodels | Add group pooling and a one-step scalar fit for many-dataset fits (N2/N3 only; details below) | pending |
+| P9 | `02_scoring_prep.qmd` | Attach `hf_forms()` before `recode_trials()` (#41) | done |
+
+Why P7 is needed: mirt treats the alphabetically first group as N(0, 1). In
+N2 that would be `partner_mpib_de_main`, which shifts every task's origin.
+
+P8's rules:
+- A dataset needs ≥ 100 runs for a task to be its own group. Smaller
+  datasets are pooled by site. In D3, the ones under 100 for most tasks are
+  Cape Coast, rfp1_mpib_de, Peru, Leuphana and LangCog.
+- **Configural models need every item in every group.** If a group has no
+  responses to an item, mirt refuses to fit the configural model. This is
+  why `overlap_items` keeps only items with variance in every group (checked
+  2026-11-10 by simulation). The "in every group" rule therefore stays.
+  With about 20 groups the shared set may shrink to very few items, so:
+  - **Invariance tests stay on the 4 pilot datasets**, where the shared set
+    is large. Report their result as evidence for choosing scalar models.
+  - **Scalar models for N2/N3 are fit in one step on all items.** A scalar
+    model accepts items that some groups never saw, because each item's
+    parameters are shared across groups and estimated from the groups that
+    answered it. This replaces the current two-step fit (fit on shared
+    items, then fix those parameters in the all-items fit), whose anchors
+    would rest on the shrunken shared set.
+  - **Verify the change of method on D1:** fit it both one-step and
+    two-step. Expect scores to agree at r ≈ 1 and item parameters to match
+    closely. Report the comparison, so that the method change is not
+    confused with the D1 → D2 data change.
+- `by_language` tasks get their own model for a language with ≥ 200 runs.
+  Smaller languages are scored with the nearest locale's model (e.g. es-AR
+  → es-CO, de-CH → de-DE). This also resolves register row 28 (German swr
+  is unscored: R0's registry has a de-DE swr model, but production's scoring
+  table has no Leipzig swr row).
+
+Checks before the first fit (all passed for N0 and N1):
+- **SDS:** the share of runs with match-block items in Aug–Oct 2026 is back
+  to the July rate (93–99% per dataset, against about 1% in recent
+  releases).
+- **ToM:** uid changes appear only in DE, Western, Bogotá and rural.
+- **Exclusions:** every record matches trials, apart from the handoff's
+  expected-empty ones.
+
+For N2: decide whether the younger-sibling datasets (`*_intl_ys`, which
+include children under 5) go into D2 or D3, and run the Cape Coast data
+check (scoring coverage, the below-chance screen, age completeness; register
+rows 30 and 37).
+
+### Stage config and outputs
+
+`calibration/stages.R` defines each stage:
+- `dataset_spec`;
+- the exclusions version and `local_exclusions`;
+- the expected levantemodels and mirt versions.
+
+Notebooks resolve paths with `stage_path()`, keyed on the `CALIB_STAGE` env
+var, e.g. `CALIB_STAGE=stage1a quarto render`.
+- The notebooks stop if `CALIB_STAGE` is unset, so today's
+  `01_fetched_data/` and `02_scoring_outputs/` are never overwritten. The
+  tasks paper keeps reading those.
+- The notebooks also stop if the installed levantemodels or mirt differs
+  from `expected_packages`.
+
+Each stage writes to `calibration/<stage>/`:
+- `manifest.yml`: stage, date, git SHA, package versions, raw dataset refs,
+  exclusions version, local exclusions, and total fit time;
+- `01_fetched_data/`, in the same layout as today;
+- `02_scoring_outputs/`: `model_registry/`, `mod_stats.rds`,
+  `mod_selection.rds`, `mods_best.rds`, `scores/registry_scores.rds`,
+  `all_coefs.rds`;
+- `exclusion_matches.csv`;
+- `metrics/` (tidy tables).
+
+Data and registries are gitignored. The config, manifests and metrics are
+committed.
+
+**Offline work.** Everything after the fetch step runs without a network.
+`cached()` in `stages.R` keeps the networked lookups in `calibration/cache/`
+(gitignored):
+- exclusions v4_3;
+- the R0 scoring table;
+- the R0 registry (`registry_v2_4/`).
+
+D2 and D3 are already fetched: `stage2b/` at the versions as of 2026-11-11,
+and `stage2a/` subset from it. Delete a cache file to refetch it.
+
+Storage: commit `metrics/` and the manifests. Upload the final
+calibration's registry and fetched data to Redivis, in a dataset alongside
+`levante_analysis_snapshots:1p2m`.
+
+## Model selection
+
+For each task, the candidates are `multigroup_dataset` × {Rasch, 2PL} ×
+{configural, metric, scalar}.
+- In N0/N1, compare them on the items shared by every group.
+- In N2/N3, take invariance from the pilot-dataset test and compare Rasch vs
+  2PL scalar on all items. Both are fit to the same data, so their BICs are
+  comparable.
+
+1. Choose the lowest BIC.
+2. If configural wins, the task uses `by_language`.
+3. Report the full ΔBIC table.
+4. Flag every task where the winner differs from R0. Those go to human
+   review before release; the rule does not override production on its own.
+
+**Before the memory and H&F changes, N1 differed from R0 on two tasks:**
+- SDS went to 2PL scalar (Rasch ΔBIC 274);
+- ToM went to Rasch scalar (2PL ΔBIC 83).
+
+H&F was close: 2PL scalar was 3 BIC behind Rasch. All three need rechecking
+after the rerun. H&F's selection now compares the Rasch model with estimated
+floors against a 2PL with fixed floors.
+
+## Metrics
+
+Computed by `03_summaries/calibration/metrics.R <stage>` for every
+calibration, per task × dataset unless noted. Each calibration's selected
+models score both D0 and D1, giving the conditions above. This replaces the
+earlier "own sample" vs "fixed sample" split.
+
+**Definitions used throughout:**
+- *Age window:* 5–13 years, first run per child. Report under-6s separately.
+- *Retest pairs:* following the tasks paper, drop runs within 2 months of
+  the child's previous run, then pair the first two runs when they are at
+  most 8 months apart. Report only datasets with ≥ 20 pairs (so far only
+  DE).
+- *Empirical reliability:* var(θ̂) / (var(θ̂) + mean(SE²)), computed from
+  scores, so every model type gets a per-dataset value.
+
+**Reproduction check (passed 2026-11-11).** On R0→D0 (paper inputs), the
+script reproduces:
+- all 10 DE reliabilities in the paper to 3 decimals;
+- 7 of 9 retest correlations exactly.
+
+trog and vocab match once one child is excluded
+(`2PAOjnbMxeLxztp2wtuR`, θ ≈ −5 on both CAT runs). The paper excludes that
+child by hand; the script doesn't. That single pair moves trog's retest r
+from .48 to .64, so Spearman ρ is reported alongside r.
+
+1. **Counts:** runs, trials and distinct items at each filter step: raw →
+   run exclusions (`ex_*`) → few valid trials → RT filter and item
+   exclusions. The last two are combined because `02_scoring_prep.qmd`
+   doesn't save the trials between them.
+2. **Selected model per task:** the calibration × task matrix, the ΔBIC
+   tables, and the differences from R0.
+3. **Psychometrics for the selected model:**
+   - empirical reliability;
+   - r(score, age) and age slope (θ/year), with n and age range;
+   - test–retest r and ρ, with n pairs and median gap, overall and within
+     form (fixed–fixed, CAT–CAT; register row 25).
+4. **Change between calibrations**, on the same scored data, against the
+   previous calibration and against R0:
+   - for common runs: score r, mean shift and SD ratio;
+   - for common items: r of difficulties, items that move > 0.5 logits,
+     responses per item × group (flag < 100; register rows 1–3), and
+     |d| > 8.
+5. **Model fit:**
+
+   | Statistic | Scope | Use |
+   |---|---|---|
+   | logLik, AIC, BIC, SABIC, plus a finiteness check | every model | selection; underflow guard |
+   | Convergence flag, EM iterations | every model (R0 records predate the field) | flag non-converged fits |
+   | **Infit/outfit** | per item × group (groups extracted first; NaN on the pooled multigroup object) | Rasch item misfit, flag outside 0.7–1.3 |
+   | **Q3 residual correlations** | multigroup tasks, pairs with ≥ 50 co-responses | local dependence; mainly ToM stories and SDS blocks |
+   | **Person fit (Zh)** | runs, per group | share of aberrant runs (Zh < −2) per dataset; data quality, not used for exclusion |
+
+   - **Dropped for speed:** M2/RMSEA/CFI on the by-language models (4–17 s
+     each, and stalled for over 90 minutes on swr es-CO) and PV-Q1 (up to
+     18 s per group).
+   - **M2 on multigroup models fails** on sparse data (`diag(V)`
+     non-positive).
+   - **Q3 is skipped for by-language models,** since swr has hundreds of
+     items and the computation grows with items squared.
+   - **The Q3 flag needs revisiting.** |Q3 − mean Q3| > .2 flags about 10%
+     of pairs, while sampling error alone is about .14 at 50
+     co-responses. Options: require ≥ 200 co-responses, or flag |Q3| > .3.
+6. **Scale and score health:**
+   - the reference group, and group means and variances;
+   - shared items per task (items present in every group);
+   - floor and ceiling: the share of runs with every item wrong or every
+     item right;
+   - the share of included runs with a score, and items in the scored data
+     that the model lacks (runs with no model item go unscored);
+   - the below-chance item × dataset screen on each new dataset, run before
+     it enters a fit.
+
+## Report
+
+`03_summaries/calibration/calibration_report.qmd` reads every stage's
+`metrics/` and `manifest.yml`, and labels everything with the notation
+above. Sections:
+1. Status and findings.
+2. The calibrations.
+3. The selected-model matrix.
+4. Counts.
+5. Psychometrics: dot plots per task across conditions, colored by dataset.
+6. Stability of scores and items, including the release comparison
+   (R0→D1 vs N1→D1).
+7. Fit statistics.
+8. An appendix on scale and diagnostics.
+
+Plots use the tasks paper's settings (`levante-data-meta/plot_settings.R`,
+with Paul Tol's palette for sites, as in `ms.qmd`'s `settings` chunk).
+
+## Findings so far (before the memory and H&F changes)
+
+These need rechecking once N0 and N1 are rerun.
+- **N0 vs R0 on D0:** scores correlate ≥ .997 for every task but ToM
+  (r = .973, mean +0.13), whose uid and chance fixes change its items.
+- **R0→D1 vs N1→D1:** rank order barely changes (r ≥ .99 for most tasks;
+  ToM .957), but most means drop in every dataset:
+  - H&F −0.46 logits;
+  - mrot −0.24;
+  - mg −0.21;
+  - math −0.16.
+
+  This is re-anchoring on a larger DE sample. For H&F it is probably also v2
+  data scored as v1, which the new H&F coding should change.
+- **Changes in sites' relative positions:**
+  - ToM: Bogotá +0.81, rural +0.56, DE −0.04;
+  - SDS: rural +0.64, Bogotá +0.21, DE −0.23. SDS's spread also shrinks to
+    0.72–0.77 of R0's in DE and Western.
+
+  These are the two tasks whose selected model changed.
+- **Most psychometric changes come from the data, not the models.** On the
+  same D1 runs, the calibrations give nearly identical reliability and age
+  correlations. ToM is the exception: its pooled age correlation rises from
+  .30 (R0→D1) to .38 (N1→D1).
+- **Ceilings grow in D1:** SDS DE 18%, ToM DE 16%, H&F Western 14%, mrot DE
+  12% of runs all correct.
+- **Data oddities:**
+  - a few trials carry another task's item uids (e.g. 76 vocab trials with
+    H&F items in D1);
+  - R0's scoring table assigns DE a pa de-DE model that the registry lacks
+    (harmless: DE has no pa data).
+
+## Order of work
+
+Done:
+1. Copied the paper inputs to `calibration/stage0_local/` (md5s match).
+2. Ran P1–P7 and the stage config, fit N0 and N1, built R0→D1, and passed
+   the pre-fit checks.
+3. Wrote `metrics.R` and passed the reproduction check.
+4. Added the memory exclusions and the H&F v2 form (#41, P9). Checked the
+   levante-analysis fix register and added three below-chance exclusions.
+
+Next:
+5. Rerun N0 and N1 with the memory and H&F changes. Score every
+   calibration on D0 and D1, and switch the metrics and report to the new
+   labels.
+6. Review:
+   - the selection changes from R0 (SDS, ToM, H&F);
+   - scale anchoring: re-anchor on DE each time, or link each calibration
+     to the previous scale;
+   - the Q3 flag.
+7. Then, if the 4-pilot models are settled: P8, the Cape Coast check, N2,
+   N3.
+8. Render the report. Choose the calibration whose models go to production.
+
+After this repo's work, follow the handoff's rollout:
+1. Release the registry and scoring table as v2_5 (R1).
+   The scoring table needs a Leipzig swr row: v2_4 has none, though its
+   registry has the de-DE model.
+2. Make production scoring attach `hf_form` (`score()` and
+   `process_dataset:zr0v`), with exclusions v4_3 plus the memory exclusions
+   and a pinned levantemodels.
+3. Reprocess.
+
+The report serves as the release note. The tasks paper stays on R0→D0 (the
+`stage0_local` snapshot) unless we decide to move it.

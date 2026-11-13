@@ -1,0 +1,8 @@
+item_uid,dataset,language,start_date,end_date,reason
+mg_forward_3grid_len8,,,,,"Calibration 2026-11-11: fewer than 100 responses in the 4 pilot datasets combined (2 in stage 1b). The staircase rarely reaches length 8, and no other site has any."
+mg_backward_3grid_len8,,,,,"Calibration 2026-11-11: fewer than 100 responses in the 4 pilot datasets combined (2 in stage 1b). The staircase rarely reaches length 8, and no other site has any."
+mg_backward_3grid_len7,,,,,"Calibration 2026-11-11: fewer than 100 responses in the 4 pilot datasets combined (65 in stage 1b, 30 in 1a)."
+mg_backward_2grid_len7,,,,,"Calibration 2026-11-11: fewer than 100 responses in the 4 pilot datasets combined (25 in stage 1b and 1a)."
+vocab_word_cloak,,es-CO,,,"Calibration 2026-11-12: below chance in es-CO (accuracy .05, n = 515, chance .25; stage 1b)."
+math_fraction_28_39_712,,es-CO,,,"Calibration 2026-11-12: below chance in es-CO (0 of 32 correct, chance .25; stage 1b). Already excluded for de-DE in v4_3 (register row 6)."
+math_fraction_13_23_1,,es-CO,,,"Calibration 2026-11-12: below chance in es-CO (accuracy .13, n = 127, chance .25; stage 1b; register row 6)."

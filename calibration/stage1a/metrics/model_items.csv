@@ -1,0 +1,17 @@
+task,subset,n_items,n_columns
+hf,all_items,24,130
+math,all_items,365,366
+matrix,all_items,144,144
+mg,all_items,22,186
+mrot,all_items,24,127
+sds,all_items,33,166
+tom,all_items,84,84
+trog,all_items,98,98
+pa,en-US,57,57
+pa,es-CO,53,53
+swr,de-DE,390,390
+swr,en-US,521,521
+swr,es-CO,467,467
+vocab,de-DE,154,154
+vocab,en-US,152,152
+vocab,es-CO,151,151

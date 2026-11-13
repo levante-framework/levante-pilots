@@ -1,0 +1,16 @@
+stage: stage1a
+date: '2026-11-12'
+git_sha: 2b537b09974a469495f3a279955bc6b60bb6cdf9
+packages:
+  levantemodels: 897e8b26c6cd5d753ce74685d9a436de4098a644
+  levante: 7675b0fdab0b126f17b000c82a92a110487f4ff4
+  mirt: b8d16ef137a9b61b2ef16133719b93cef8578715
+  redivis: aedb2c07e7b558f4b29625cf8581d41de6dcd520
+dataset_spec:
+- pilot_uniandes_co_bogota_raw:3j4z:v15_0
+- pilot_uniandes_co_rural_raw:66d2:v14_1
+- pilot_mpieva_de_main_raw:6c0n:v14_1
+- pilot_western_ca_main_raw:97mt:v15_28
+exclusions_version: v4_3
+fit_minutes: 12.0
+local_exclusions: calibration/exclusions_local.csv
