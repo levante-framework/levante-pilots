@@ -469,6 +469,8 @@ iwalk(bind_conditions(psy), \(df, name) write_metric(df, name))
 if (!is.null(added_from)) {
   message("added groups")
   base_scores <- sample_scores(read_selected_models(stages[[stage]]$base_stage), added_from)
+  write_rds(base_scores, stage_file(stage, "02_scoring_outputs", "scores", "base_sample_scores.rds"),
+            compress = "gz")
   added <- read_csv(stage_file(stage, "added_groups.csv"), show_col_types = FALSE) |>
     distinct(task, dataset = group) |>
     mutate(added = TRUE)

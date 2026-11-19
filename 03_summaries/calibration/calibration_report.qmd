@@ -839,6 +839,38 @@ read_added("metrics/added_groups_shift.csv") |>
 
 ```{r}
 #| eval: !expr has_added
+#| label: fig-added-scores
+#| fig-cap: "Scores of the added datasets' runs under N1, with the pooled prior of N1's four datasets, against A2, with each dataset's own estimated prior. The dashed line is equality; points below it score lower under their own prior."
+#| fig-width: 10
+#| fig-height: 6.5
+scores_dir <- here("calibration", added_stage, "02_scoring_outputs", "scores")
+added_scores <- read_rds(file.path(scores_dir, "sample_scores.rds")) |>
+  filter(data == "D2") |>
+  select(task, dataset, run_id, score) |>
+  inner_join(read_rds(file.path(scores_dir, "base_sample_scores.rds")) |>
+               select(task, run_id, score_pooled = score),
+             by = c("task", "run_id")) |>
+  filter(is.finite(score), is.finite(score_pooled)) |>
+  mutate(task = factor(task_labels[task], levels = task_labels[task_order])) |>
+  semi_join(added_groups, by = c("task", "dataset" = "group"))
+# a shape per dataset as well as its colour, since the palette's light cyan
+# has low contrast on white
+added_datasets <- sort(unique(added_scores$dataset))
+ggplot(added_scores, aes(score_pooled, score, colour = dataset, shape = dataset)) +
+  geom_abline(colour = "grey60", linetype = "dashed") +
+  geom_point(size = 1, alpha = .5) +
+  facet_wrap(vars(task), nrow = 2, scales = "free") +
+  scale_colour_manual(values = dataset_pal[added_datasets], labels = dataset_name, name = NULL) +
+  scale_shape_manual(values = set_names(c(16, 17, 15, 18)[seq_along(added_datasets)], added_datasets),
+                     labels = dataset_name, name = NULL) +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
+  labs(x = "N1 score (pooled prior)", y = "A2 score (own prior)") +
+  theme(aspect.ratio = 1, legend.position = "bottom",
+        strip.text = element_text(face = "bold", size = 10))
+```
+
+```{r}
+#| eval: !expr has_added
 # A2 leaves N1's groups unchanged, so it should score D0 and D1 exactly as N1
 same_as_n1 <- read_added("metrics/change_scores.csv") |>
   filter(vs == "N1", dataset != "all")
@@ -980,7 +1012,8 @@ read_metric("item_health") |>
 ## Revision history
 
 - **2026-11-19 (added groups).** New section on A2, N1 with the D2 datasets
-  added as groups without refitting.
+  added as groups without refitting, with a plot of the added datasets' scores
+  under their own priors against N1's pooled prior.
 
 - **2026-11-12 (study check).** Added Hearts and Flowers results by form, labelled
   Stories' 3-story runs as their own form in retest, and noted that the Stories
