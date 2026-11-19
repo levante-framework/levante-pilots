@@ -845,6 +845,43 @@ items_missing |>
 ```
 :::
 
+### Worst-fitting items
+
+```{r}
+#| label: tbl-worst-infit
+#| tbl-cap: !expr glue("The 10 item × dataset cells with the highest infit under {latest} (noisier than the model predicts, e.g. from unexpected errors or a flawed key) and the 10 with the lowest (more predictable, e.g. an item that discriminates more than the shared slope). Rasch models; each presentation of an item is its own model column. Cells with fewer than {min_fit_responses} responses are left out, as are cells where every response was correct or every one wrong, whose infit goes to 0 without saying anything about fit.")
+latest_stage <- names(calibrations)[calibrations == latest]
+# responses and accuracy per item presentation (numbered as in the models) and
+# dataset, and per language for by-language models
+latest_trials <- read_rds(here("calibration", latest_stage, "01_fetched_data", "task_data_nested.rds")) |>
+  unnest(data) |>
+  mutate(item_uid = as.character(item_uid)) |>
+  levantemodels::dedupe_items() |>
+  mutate(item_inst = as.character(item_inst))
+cell_acc <- \(by) latest_trials |>
+  summarise(n = n(), p_correct = mean(correct), .by = all_of(c("item_task", by, "item_inst")))
+fit_latest <- read_metric("fit_items") |>
+  filter(calibration == latest, itemtype == "rasch", is.finite(infit)) |>
+  mutate(task_id = names(task_labels)[match(task, task_labels)])
+fit_cells <- bind_rows(
+  fit_latest |> filter(group != "all") |>
+    inner_join(cell_acc("dataset"), by = c("task_id" = "item_task", "group" = "dataset", "item" = "item_inst")) |>
+    mutate(Dataset = dataset_name(group)),
+  fit_latest |> filter(group == "all") |>
+    inner_join(cell_acc("language"), by = c("task_id" = "item_task", "subset" = "language", "item" = "item_inst")) |>
+    mutate(Dataset = subset)) |>
+  filter(n >= min_fit_responses, p_correct > 0, p_correct < 1)
+bind_rows(`Noisier than predicted` = slice_max(fit_cells, infit, n = 10, with_ties = FALSE),
+          `More predictable than predicted` = slice_min(fit_cells, infit, n = 10, with_ties = FALSE),
+          .id = "Fit") |>
+  mutate(presentation = as.integer(str_extract(item, "\\d+$")),
+         Item = if_else(presentation > 1, glue("{str_remove(item, '-\\\\d+$')} (presentation {presentation})"),
+                        str_remove(item, "-\\d+$"))) |>
+  transmute(Fit, Task = task, Dataset, Item, Responses = n, `Correct` = fmt_pct(p_correct, 1),
+            Infit = f2(infit), Outfit = f2(outfit)) |>
+  kable()
+```
+
 ### How much item parameters shift
 
 For the items two calibrations share, the difficulty shift splits into a mean
