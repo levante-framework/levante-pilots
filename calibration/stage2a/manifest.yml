@@ -30,3 +30,5 @@ dataset_spec:
 - rfp2_monash_co_main_raw:7s4c:v3_0
 note: 01_fetched_data subset from stage2b by redivis_source
 exclusions_version: v4_3
+local_exclusions: calibration/exclusions_local.csv
+scoring_prep_levantemodels: 897e8b26c6cd5d753ce74685d9a436de4098a644

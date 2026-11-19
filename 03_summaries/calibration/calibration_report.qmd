@@ -799,9 +799,10 @@ A2 is N1 with the D2 datasets added as groups, without refitting
 (`calibration/add_groups.R`). In each of N1's scalar multigroup models, a D2
 dataset with at least 100 runs gets its own latent mean and variance. These are
 estimated with every item parameter and every N1 group's distribution fixed.
-Smaller datasets are scored under the pooled prior of the model's groups, as
-under N1. A2 assumes scalar invariance holds for the added datasets; their item
-fit below is the check.
+Smaller datasets are scored under the pooled prior of the model's groups, which
+in A2 include the added datasets, so their scores move too (last table). A2
+assumes scalar invariance holds for the added datasets; their item fit below is
+the check.
 
 ```{r}
 added_stage <- "stage2a_added"
@@ -849,29 +850,34 @@ same_as_n1 <- read_added("metrics/change_scores.csv") |>
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-added-fit
-#| tbl-cap: "Item fit of the added datasets under the fixed item parameters: items with infit outside 0.7–1.3 (Rasch models only)."
-read_added("metrics/fit_items.csv") |>
+#| tbl-cap: "Item fit of the added datasets under the fixed item parameters: share of items with infit outside 0.7–1.3, against the range over N1's own four datasets (Rasch models only)."
+misfit <- read_added("metrics/fit_items.csv") |>
+  filter(itemtype == "rasch") |>
+  summarise(misfit = mean(infit < .7 | infit > 1.3, na.rm = TRUE), .by = c(task, group))
+n1_range <- misfit |>
+  anti_join(added_groups, by = c("task", "group")) |>
+  summarise(n1 = glue("{fmt_pct(min(misfit))}–{fmt_pct(max(misfit))}"), .by = task)
+misfit |>
   semi_join(added_groups, by = c("task", "group")) |>
-  summarise(items = n(),
-            infit = if (first(itemtype) == "rasch") sum(infit < .7 | infit > 1.3, na.rm = TRUE) else NA,
-            .by = c(task, group)) |>
-  transmute(Task = task, Dataset = dataset_name(group), Items = items,
-            `Infit outside 0.7–1.3` = infit) |>
+  left_join(n1_range, by = "task") |>
+  transmute(Task = task, Dataset = dataset_name(group), `Infit outside 0.7–1.3` = fmt_pct(misfit),
+            `N1 datasets` = n1) |>
   arrange(Task, Dataset) |>
   kable()
 ```
-
-::: {.callout-note collapse="true"}
-## Datasets not added (pooled prior)
 
 ```{r}
 #| eval: !expr has_added
+#| label: tbl-not-added
+#| tbl-cap: "D2 datasets not added (fewer than 100 runs), scored under the pooled prior: mean change of their scores from N1, whose pooled prior has only N1's four datasets."
 read_added("skipped_groups.csv") |>
-  transmute(Task = task, Dataset = dataset_name(dataset), `Runs with model items` = n_runs) |>
+  left_join(read_added("metrics/added_groups_shift.csv") |> select(task, dataset, mean_shift),
+            by = c("task", "dataset")) |>
+  transmute(Task = task, Dataset = dataset_name(dataset), `Runs with model items` = n_runs,
+            `Mean change` = f2(mean_shift)) |>
   arrange(Task, Dataset) |>
   kable()
 ```
-:::
 
 ## Appendix: data and scale
 

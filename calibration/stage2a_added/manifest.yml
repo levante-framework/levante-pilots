@@ -1,0 +1,11 @@
+stage: stage2a_added
+date: '2026-11-19'
+git_sha: 1a5aa24a3160e7d0ada6550b2f6b96c4bdfb1c48
+packages:
+  levantemodels: e59f275f29cab0313597ed1c60726a23c587fe66
+  levante: 7675b0fdab0b126f17b000c82a92a110487f4ff4
+  mirt: b8d16ef137a9b61b2ef16133719b93cef8578715
+base_stage: stage1b
+data_stage: stage2a
+min_runs: 100.0
+added_groups: 25

@@ -307,9 +307,15 @@ of the four pilots don't change.
 - **The added data must be processed with N1's pipeline.** `add_groups.R`
   stops if `stage2a`'s scoring prep used a different levantemodels than
   `stage1b`'s. `02_scoring_prep.qmd` records its levantemodels in the
-  manifest (`scoring_prep_levantemodels`). As of 2026-11-19, `stage2a`'s
-  data predates the H&F v2 form and the local exclusions (levantemodels
-  e626000), so its scoring prep needs rerunning before A2.
+  manifest (`scoring_prep_levantemodels`). `stage2a`'s scoring prep was
+  rerun on 2026-11-19 with 897e8b2: its earlier data (2026-11-11,
+  e626000) predated the H&F v2 form and the local exclusions. The earlier
+  data is in `calibration/archive_stage2a_prep_20261119/` (gitignored).
+- **Datasets that aren't added still move.** They are scored under the
+  pooled prior of the model's groups, and in A2 these include the added
+  datasets. On D2 their mean scores change by up to 0.12 logits (ToM about
+  −0.11 for every one). Whether the pooled prior should keep only the base
+  calibration's groups is open.
 - **Each task is saved as soon as it's fit** (`02_scoring_outputs/added/`),
   and a rerun fits only the remaining tasks. Delete `02_scoring_outputs/` to
   start over. The full stage takes about 90 s.
