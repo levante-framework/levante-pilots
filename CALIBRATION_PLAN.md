@@ -298,8 +298,8 @@ of the four pilots don't change.
   depend only on its own data.
 - **Which datasets:** the D2 datasets (`stage2a/01_fetched_data/`) with at
   least 100 runs answering the model's items, per task. This is the same
-  threshold as P8's. The others are scored under the pooled prior of the
-  model's groups, as under N1, and are listed in `skipped_groups.csv`.
+  threshold as P8's. The others are scored under the pooled prior of N1's
+  groups, as under N1, and are listed in `skipped_groups.csv`.
 - **Which models:** N1's selected scalar multigroup models. By-language
   models have no groups and are copied unchanged.
 - **Run:** `CALIB_STAGE=stage2a_added Rscript calibration/add_groups.R`,
@@ -311,11 +311,11 @@ of the four pilots don't change.
   rerun on 2026-11-19 with 897e8b2: its earlier data (2026-11-11,
   e626000) predated the H&F v2 form and the local exclusions. The earlier
   data is in `calibration/archive_stage2a_prep_20261119/` (gitignored).
-- **Datasets that aren't added still move.** They are scored under the
-  pooled prior of the model's groups, and in A2 these include the added
-  datasets. On D2 their mean scores change by up to 0.12 logits (ToM about
-  −0.11 for every one). Whether the pooled prior should keep only the base
-  calibration's groups is open.
+- **Datasets that aren't added don't move.** They are scored under the
+  pooled prior of N1's four datasets only: `pooled_group_model()` leaves out
+  added groups (decided 2026-11-19, levantemodels #42). Pooling the added
+  groups too moved these datasets' D2 scores by up to 0.12 logits (ToM about
+  −0.11 for every one).
 - **Each task is saved as soon as it's fit** (`02_scoring_outputs/added/`),
   and a rerun fits only the remaining tasks. Delete `02_scoring_outputs/` to
   start over. The full stage takes about 90 s.
@@ -327,7 +327,8 @@ of the four pilots don't change.
   - `skipped_groups.csv`;
   - `manifest.yml`.
 - **Checks** (in `metrics.R` and the report's A2 section):
-  - A2 must score D0 and D1 exactly as N1 (`change_scores` vs N1);
+  - A2 must score D0 and D1 exactly as N1 (`change_scores` vs N1), and the
+    D2 datasets that aren't added exactly as N1 (`added_groups_shift`);
   - the D2 datasets' scores under A2 against N1's pooled prior
     (`added_groups_shift`);
   - infit of the added datasets under the fixed item parameters

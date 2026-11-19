@@ -799,10 +799,9 @@ A2 is N1 with the D2 datasets added as groups, without refitting
 (`calibration/add_groups.R`). In each of N1's scalar multigroup models, a D2
 dataset with at least 100 runs gets its own latent mean and variance. These are
 estimated with every item parameter and every N1 group's distribution fixed.
-Smaller datasets are scored under the pooled prior of the model's groups, which
-in A2 include the added datasets, so their scores move too (last table). A2
-assumes scalar invariance holds for the added datasets; their item fit below is
-the check.
+Smaller datasets are scored under the pooled prior of N1's four datasets, as
+under N1, so their scores don't change (last table). A2 assumes scalar
+invariance holds for the added datasets; their item fit below is the check.
 
 ```{r}
 added_stage <- "stage2a_added"
@@ -869,7 +868,7 @@ misfit |>
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-not-added
-#| tbl-cap: "D2 datasets not added (fewer than 100 runs), scored under the pooled prior: mean change of their scores from N1, whose pooled prior has only N1's four datasets."
+#| tbl-cap: "D2 datasets not added (fewer than 100 runs), scored under the pooled prior of N1's four datasets: mean change of their scores from N1 (should be 0)."
 read_added("skipped_groups.csv") |>
   left_join(read_added("metrics/added_groups_shift.csv") |> select(task, dataset, mean_shift),
             by = c("task", "dataset")) |>

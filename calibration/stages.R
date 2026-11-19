@@ -65,7 +65,7 @@ stages <- list(
   # data_stage's scoring-ready trials; needs add_groups_multigroup()
   # (levantemodels #42)
   stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
-                       packages = c(levantemodels = "e59f275f29cab0313597ed1c60726a23c587fe66"))
+                       packages = c(levantemodels = "d22e55128eb66932487ffb921d51c85a56de61a0"))
 )
 
 # package versions every stage must run with (a stage's `packages` overrides them)
