@@ -59,10 +59,16 @@ stages <- list(
   stage2a = list(dataset_spec = c(pilots_current, sites_2a), exclusions_version = "v4_3",
                  local_exclusions = local_exclusions),
   stage2b = list(dataset_spec = c(pilots_current, sites_2a, young_2b), exclusions_version = "v4_3",
-                 local_exclusions = local_exclusions)
+                 local_exclusions = local_exclusions),
+  # N1's selected scalar models with stage 2a's datasets added as groups (no
+  # refit), built by calibration/add_groups.R from base_stage's models and
+  # data_stage's scoring-ready trials; needs add_groups_multigroup()
+  # (levantemodels #42)
+  stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
+                       packages = c(levantemodels = "e59f275f29cab0313597ed1c60726a23c587fe66"))
 )
 
-# package versions every stage must run with
+# package versions every stage must run with (a stage's `packages` overrides them)
 expected_packages <- c(
   levantemodels = "897e8b26c6cd5d753ce74685d9a436de4098a644",
   mirt = "b8d16ef137a9b61b2ef16133719b93cef8578715"
@@ -89,9 +95,10 @@ stage_path <- \(...) {
 
 # stop if installed packages differ from expected_packages
 check_packages <- \() {
-  installed <- purrr::map_chr(names(expected_packages),
+  expected <- unlist(modifyList(as.list(expected_packages), as.list(stage_settings()$packages)))
+  installed <- purrr::map_chr(names(expected),
                               \(p) packageDescription(p)$RemoteSha %||% NA)
-  bad <- names(expected_packages)[is.na(installed) | installed != expected_packages]
+  bad <- names(expected)[is.na(installed) | installed != expected]
   if (length(bad)) stop("Unexpected version of: ", paste(bad, collapse = ", "))
 }
 

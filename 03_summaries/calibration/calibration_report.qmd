@@ -793,6 +793,86 @@ item_shifts |>
 ```
 :::
 
+## Adding the D2 datasets as groups (A2)
+
+A2 is N1 with the D2 datasets added as groups, without refitting
+(`calibration/add_groups.R`). In each of N1's scalar multigroup models, a D2
+dataset with at least 100 runs gets its own latent mean and variance. These are
+estimated with every item parameter and every N1 group's distribution fixed.
+Smaller datasets are scored under the pooled prior of the model's groups, as
+under N1. A2 assumes scalar invariance holds for the added datasets; their item
+fit below is the check.
+
+```{r}
+added_stage <- "stage2a_added"
+has_added <- file.exists(here("calibration", added_stage, "metrics", "added_groups_shift.csv"))
+read_added <- \(file) {
+  read_csv(here("calibration", added_stage, file), show_col_types = FALSE) |>
+    mutate(across(any_of("task"), \(t) factor(task_labels[t], levels = task_labels[task_order])))
+}
+dataset_name <- \(d) coalesce(unname(dataset_labels_named[d]), d)
+```
+
+```{r}
+#| eval: !expr has_added
+#| label: tbl-added-groups
+#| tbl-cap: "Added groups: runs, model items answered, and latent mean and variance (SE) on N1's scale."
+added_groups <- read_added("added_groups.csv")
+added_groups |>
+  transmute(Task = task, Dataset = dataset_name(group), Runs = n_runs, Items = n_items,
+            Mean = glue("{f2(mean)} ({f2(mean_se)})"), Variance = glue("{f2(var)} ({f2(var_se)})")) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+
+```{r}
+#| eval: !expr has_added
+#| label: tbl-added-shift
+#| tbl-cap: "Scores of the added datasets under A2 (own prior) against N1 (pooled prior): correlation, mean change (logits) and SD ratio."
+read_added("metrics/added_groups_shift.csv") |>
+  filter(added) |>
+  transmute(Task = task, Dataset = dataset_name(dataset), Runs = n, r = f2(r),
+            `Mean change` = f2(mean_shift), `SD ratio` = f2(sd_ratio)) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+
+```{r}
+#| eval: !expr has_added
+# A2 leaves N1's groups unchanged, so it should score D0 and D1 exactly as N1
+same_as_n1 <- read_added("metrics/change_scores.csv") |>
+  filter(vs == "N1", dataset != "all")
+```
+
+`r if (has_added) glue("Check: on D0 and D1, A2 and N1 scores correlate at least {f2(min(same_as_n1$r))}, with mean changes of at most {signif(max(abs(same_as_n1$mean_shift)), 2)} logits.") else "A2 has not been run yet."`
+
+```{r}
+#| eval: !expr has_added
+#| label: tbl-added-fit
+#| tbl-cap: "Item fit of the added datasets under the fixed item parameters: items with infit outside 0.7–1.3 (Rasch models only)."
+read_added("metrics/fit_items.csv") |>
+  semi_join(added_groups, by = c("task", "group")) |>
+  summarise(items = n(),
+            infit = if (first(itemtype) == "rasch") sum(infit < .7 | infit > 1.3, na.rm = TRUE) else NA,
+            .by = c(task, group)) |>
+  transmute(Task = task, Dataset = dataset_name(group), Items = items,
+            `Infit outside 0.7–1.3` = infit) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+
+::: {.callout-note collapse="true"}
+## Datasets not added (pooled prior)
+
+```{r}
+#| eval: !expr has_added
+read_added("skipped_groups.csv") |>
+  transmute(Task = task, Dataset = dataset_name(dataset), `Runs with model items` = n_runs) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+:::
+
 ## Appendix: data and scale
 
 ::: {.callout-note collapse="true"}
@@ -893,6 +973,9 @@ read_metric("item_health") |>
 :::
 
 ## Revision history
+
+- **2026-11-19 (added groups).** New section on A2, N1 with the D2 datasets
+  added as groups without refitting.
 
 - **2026-11-12 (study check).** Added Hearts and Flowers results by form, labelled
   Stories' 3-story runs as their own form in retest, and noted that the Stories

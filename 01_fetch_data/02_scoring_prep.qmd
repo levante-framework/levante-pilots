@@ -126,7 +126,8 @@ if (!is.null(stage_settings()$local_exclusions)) {
 }
 trial_data_included <- trial_data_coded |> apply_exclusions(exclusions)
 update_manifest(exclusions_version = stage_settings()$exclusions_version,
-                local_exclusions = stage_settings()$local_exclusions)
+                local_exclusions = stage_settings()$local_exclusions,
+                scoring_prep_levantemodels = packageDescription("levantemodels")$RemoteSha)
 ```
 
 ```{r}

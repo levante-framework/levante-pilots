@@ -3,8 +3,8 @@
 # reads calibration/<stage>/ and writes tidy tables to calibration/<stage>/metrics/.
 # The calibration's selected models score every data sample (D0, D1), so each
 # psychometric table has one row set per condition calibration->data. Run the
-# calibrations in order (stage0, stage1a, stage1b), since score changes compare
-# with the earlier calibrations' scores on the same data.
+# calibrations in order (stage0, stage1a, stage1b, stage2a_added), since score
+# changes compare with the earlier calibrations' scores on the same data.
 
 suppressPackageStartupMessages({
   library(tidyverse)
@@ -12,15 +12,25 @@ suppressPackageStartupMessages({
   library(mirt)
   library(levantemodels)
 })
+source(here("calibration/stages.R"))
 
 stage <- commandArgs(trailingOnly = TRUE)[1]
 # calibration label of each stage directory; stage0_local is R0 with the tasks
-# paper's inputs, kept to check the metrics against the paper
-calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a = "N2", stage2b = "N3")
+# paper's inputs, kept to check the metrics against the paper. A2 is N1 with
+# D2's datasets added as groups (calibration/add_groups.R)
+calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a_added = "A2",
+                  stage2a = "N2", stage2b = "N3")
 stopifnot("usage: metrics.R <stage>" = stage %in% c("stage0_local", names(calibrations)))
 stage_exists <- \(s) dir.exists(here("calibration", s, "02_scoring_outputs"))
 # data samples, each the scoring-ready data of the stage fit on it (new pipeline)
 samples <- c(D0 = "stage1a", D1 = "stage1b") |> keep(\(s) file.exists(here("calibration", s, "01_fetched_data", "task_data_nested.rds")))
+# a stage that adds groups (stages.R) is also scored on the data they come from,
+# under its own models and under its base calibration's
+added_from <- stages[[stage]]$data_stage
+if (!is.null(added_from)) {
+  added_data <- c(stage2a = "D2", stage2b = "D3")[[added_from]]
+  samples[[added_data]] <- added_from
+}
 # earlier calibrations to compare with on the same data
 compare_stages <- names(calibrations)[seq_len(match(stage, names(calibrations), nomatch = 1) - 1)] |>
   keep(stage_exists)
@@ -32,6 +42,7 @@ max_age <- 13          # years
 min_retest_gap <- 2/12 # years: a run this soon after the previous one is dropped
 max_retest_gap <- 8/12 # years
 min_retest_pairs <- 20
+min_age_runs <- 20     # first runs needed for a task x dataset's age relation
 min_q3_pairs <- 50     # co-responses needed for an item pair's Q3
 
 stage_file <- \(s, ...) here("calibration", s, ...)
@@ -130,6 +141,7 @@ reliability <- \(scores) {
 age_relation <- \(scores_runs) {
   first_runs <- scores_runs |> filter(run_number == 1)
   bind_rows(first_runs, first_runs |> mutate(dataset = "all")) |>
+    filter(n() >= min_age_runs, .by = c(task, dataset)) |>
     nest(data = -c(task, dataset)) |>
     mutate(stats = map(data, \(d) {
       ct <- cor.test(d$score, d$age)
@@ -232,8 +244,9 @@ item_coverage <- \(mods, sample_stage) {
     list_rbind()
 }
 
-# the data a calibration was fit on (R0's is the paper's inputs)
-fit_stage <- \(s) if (s == "stage0") "stage0_local" else s
+# the data a calibration was fit on (R0's is the paper's inputs; a stage that
+# adds groups has its base calibration's item parameters)
+fit_stage <- \(s) if (s == "stage0") "stage0_local" else stages[[s]]$base_stage %||% s
 
 # why an item in the scored data has no parameters: whether it was in the
 # calibration's fit data at all, and whether its responses varied there (items
@@ -426,6 +439,7 @@ if (stage == "stage0_local") {
   psy <- list(`D0 (paper)` = psychometrics(read_selected_scores(stage), read_runs(stage)))
 } else {
   scored <- imap(samples, \(sample_stage, data) sample_scores(mods, sample_stage) |> mutate(data = data))
+  dir.create(dirname(sample_scores_file(stage)), showWarnings = FALSE)
   write_rds(list_rbind(scored), sample_scores_file(stage), compress = "gz")
   psy <- imap(samples, \(sample_stage, data) {
     psychometrics(scored[[data]] |> select(task, run_id, score, se), read_runs(sample_stage))
@@ -448,6 +462,28 @@ if (stage == "stage0_local") {
 }
 write_metric(model_items(mods), "model_items")
 iwalk(bind_conditions(psy), \(df, name) write_metric(df, name))
+
+# a stage that adds groups: scores of the data the groups come from, against
+# the base calibration's scores of it (which puts datasets that aren't in a
+# model under the pooled prior of its groups)
+if (!is.null(added_from)) {
+  message("added groups")
+  base_scores <- sample_scores(read_selected_models(stages[[stage]]$base_stage), added_from)
+  added <- read_csv(stage_file(stage, "added_groups.csv"), show_col_types = FALSE) |>
+    distinct(task, dataset = group) |>
+    mutate(added = TRUE)
+  write_metric(scored[[added_data]] |>
+                 inner_join(base_scores |> select(task, run_id, score_base = score),
+                            by = c("task", "run_id")) |>
+                 filter(is.finite(score), is.finite(score_base)) |>
+                 summarise(n = n(), r = cor(score, score_base),
+                           mean_shift = mean(score - score_base),
+                           sd_ratio = sd(score) / sd(score_base),
+                           .by = c(task, dataset)) |>
+                 left_join(added, by = c("task", "dataset")) |>
+                 mutate(added = coalesce(added, FALSE)),
+               "added_groups_shift")
+}
 
 # H&F reliability and age relation by form (v1 or v2 runs), per data sample
 if (stage != "stage0_local") {

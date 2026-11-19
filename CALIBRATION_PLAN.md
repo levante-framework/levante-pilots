@@ -31,6 +31,8 @@ models should be settled on them before other sites are added. Adding sites
   2026-11-11).
 - **N0, N1:** the new pipeline fit on D0 and D1 (later N2, N3). Once a new
   calibration is released it becomes R1, and R0 keeps its name.
+- **A2:** N1 with the D2 datasets added as groups, without refitting (see
+  "Adding groups").
 
 **Conditions** are written `calibration→data`: the data being scored with a
 calibration's models. The scored data are always processed with the new
@@ -43,6 +45,7 @@ check that the metrics reproduce the paper.
 | New data | N0→D1 vs N1→D1 (or N0→D0 vs N1→D0) | How do the models change with the new data? |
 | Sample | N1→D0 vs N1→D1 | How does the new data change the metrics under the same models? |
 | Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+| Added groups | N1→D2 vs A2→D2 | What does scoring the D2 datasets under their own priors change? |
 
 Where each one lives, in `calibration/`:
 
@@ -53,6 +56,7 @@ Where each one lives, in `calibration/`:
 | `stage1a/` | N0 |
 | `stage1b/` | N1 |
 | `stage2a/`, `stage2b/` | data for N2 and N3 (fetched, not fit) |
+| `stage2a_added/` | A2 (`add_groups.R`, no refit) |
 
 ## The new pipeline
 
@@ -240,7 +244,11 @@ rows 30 and 37).
 `calibration/stages.R` defines each stage:
 - `dataset_spec`;
 - the exclusions version and `local_exclusions`;
-- the expected levantemodels and mirt versions.
+- the expected levantemodels and mirt versions, which a stage's `packages`
+  overrides.
+
+A stage that adds groups (`stage2a_added`) has `base_stage`, `data_stage`
+and `min_runs` instead (see "Adding groups").
 
 Notebooks resolve paths with `stage_path()`, keyed on the `CALIB_STAGE` env
 var, e.g. `CALIB_STAGE=stage1a quarto render`.
@@ -276,6 +284,50 @@ and `stage2a/` subset from it. Delete a cache file to refetch it.
 Storage: commit `metrics/` and the manifests. Upload the final
 calibration's registry and fetched data to Redivis, in a dataset alongside
 `levante_analysis_snapshots:1p2m`.
+
+## Adding groups
+
+A2 adds datasets to a calibration's scalar models without refitting them.
+It is an alternative to N2's full refit for scoring sites that weren't in
+the calibration: N1's item parameters and groups stay as they are, so scores
+of the four pilots don't change.
+
+- **What is estimated:** each added dataset's latent mean and variance, with
+  every item parameter and every N1 group's mean and variance fixed
+  (`levantemodels::add_groups_multigroup()`, #42). Each dataset's estimates
+  depend only on its own data.
+- **Which datasets:** the D2 datasets (`stage2a/01_fetched_data/`) with at
+  least 100 runs answering the model's items, per task. This is the same
+  threshold as P8's. The others are scored under the pooled prior of the
+  model's groups, as under N1, and are listed in `skipped_groups.csv`.
+- **Which models:** N1's selected scalar multigroup models. By-language
+  models have no groups and are copied unchanged.
+- **Run:** `CALIB_STAGE=stage2a_added Rscript calibration/add_groups.R`,
+  then `Rscript 03_summaries/calibration/metrics.R stage2a_added`.
+- **The added data must be processed with N1's pipeline.** `add_groups.R`
+  stops if `stage2a`'s scoring prep used a different levantemodels than
+  `stage1b`'s. `02_scoring_prep.qmd` records its levantemodels in the
+  manifest (`scoring_prep_levantemodels`). As of 2026-11-19, `stage2a`'s
+  data predates the H&F v2 form and the local exclusions (levantemodels
+  e626000), so its scoring prep needs rerunning before A2.
+- **Each task is saved as soon as it's fit** (`02_scoring_outputs/added/`),
+  and a rerun fits only the remaining tasks. Delete `02_scoring_outputs/` to
+  start over. The full stage takes about 90 s.
+- **Outputs**, in `calibration/stage2a_added/`:
+  - `02_scoring_outputs/`: N1's registry with the extended models in place,
+    and its `mods_best.rds` and `all_coefs.rds` (with the added groups);
+  - `added_groups.csv`: each group's runs, items, and mean and variance
+    with their standard errors;
+  - `skipped_groups.csv`;
+  - `manifest.yml`.
+- **Checks** (in `metrics.R` and the report's A2 section):
+  - A2 must score D0 and D1 exactly as N1 (`change_scores` vs N1);
+  - the D2 datasets' scores under A2 against N1's pooled prior
+    (`added_groups_shift`);
+  - infit of the added datasets under the fixed item parameters
+    (`fit_items`). This is the check on scalar invariance for them. The
+    below-chance screen should run on the D2 data first, as for any new
+    dataset.
 
 ## Model selection
 
