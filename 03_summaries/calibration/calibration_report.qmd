@@ -184,25 +184,64 @@ top <- \(df) glue("{df$task[1]}, {dataset_names[as.character(df$dataset[1])]}")
 f3 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.3f", x))
 # the same, without Stories (ToM), whose model changes most
 no_tom <- \(df) df |> filter(task != task_labels[["tom"]])
+
+# A2: N1 with the D2 datasets added as groups (calibration/add_groups.R)
+added_stage <- "stage2a_added"
+has_added <- file.exists(here("calibration", added_stage, "metrics", "added_groups_shift.csv"))
+read_added <- \(file) {
+  read_csv(here("calibration", added_stage, file), show_col_types = FALSE) |>
+    mutate(across(any_of("task"), \(t) factor(task_labels[t], levels = task_labels[task_order])))
+}
+dataset_name <- \(d) coalesce(unname(dataset_labels_named[d]), d)
+if (has_added) {
+  d2_manifest <- read_yaml(here("calibration", "stage2a", "manifest.yml"))
+  d2_last <- read_rds(here("calibration", "stage2a", "01_fetched_data", "run_data.rds")) |>
+    summarise(last = as.Date(max(time_started, na.rm = TRUE)), .by = redivis_source) |>
+    pull(last) |> range() |> format("%Y-%m-%d") |> unique() |> paste(collapse = " to ")
+  added_groups <- read_added("added_groups.csv")
+  added_shift <- read_added("metrics/added_groups_shift.csv")
+  added_moved <- added_shift |> filter(added)
+  # A2 should score D0 and D1, and the D2 datasets it doesn't add, exactly as N1
+  added_vs_n1 <- read_added("metrics/change_scores.csv") |> filter(vs == "N1", dataset != "all")
+  not_added_max <- max(abs(filter(added_shift, !added)$mean_shift))
+  # share of items with infit outside 0.7-1.3, for the added datasets against
+  # the most among N1's datasets (Rasch tasks); flagged if more than 5
+  # percentage points above it
+  misfit_margin <- .05
+  added_misfit <- read_added("metrics/fit_items.csv") |>
+    filter(itemtype == "rasch") |>
+    summarise(misfit = mean(infit < .7 | infit > 1.3, na.rm = TRUE), .by = c(task, group)) |>
+    left_join(added_groups |> distinct(task, group) |> mutate(added = TRUE), by = c("task", "group")) |>
+    mutate(added = coalesce(added, FALSE))
+  misfit_worse <- added_misfit |>
+    filter(added) |>
+    left_join(added_misfit |> filter(!added) |> summarise(n1_max = max(misfit), .by = task), by = "task") |>
+    filter(misfit > n1_max + misfit_margin) |>
+    arrange(task, -misfit)
+}
 ```
 
 **Question.** Should the IRT models for the LEVANTE tasks be recalibrated with the
 new pipeline and the data collected since the last calibration, and what would
-releasing the new models change? This report covers the four pilot datasets.
+releasing the new models change? This report covers the four pilot datasets, and
+adding the other sites' datasets to the new models without refitting them (A2).
 
 ## Setup
 
 The calibrations are staged so that each comparison changes one thing: first the
 pipeline on the old data, then the data under the new pipeline. Every
 calibration's models then score both datasets, so model changes and data changes
-can be told apart.
+can be told apart. A2 then adds the other sites' datasets to N1 as new groups,
+without refitting it.
 
-**Data.** The same four pilot datasets at two points in time:
+**Data.** The same four pilot datasets at two points in time, and D2, which adds
+the other sites:
 
 | | Raw versions | Each dataset's last run |
 |---|---|---|
 | **D0** | `r data_refs[["D0"]]` | `r last_runs[["D0"]]` (the previous calibration's pinned versions) |
 | **D1** | `r data_refs[["D1"]]` | `r last_runs[["D1"]]` |
+| **D2** | `r if (has_added) glue("D1's four, plus {length(d2_manifest$dataset_spec) - 4} datasets from the RfP1 and RfP2 sites, Berlin (MPIB) and Cape Coast") else "–"` | `r if (has_added) d2_last else "–"` |
 
 **Models:**
 
@@ -211,6 +250,7 @@ can be told apart.
 | **R0** | D0 | the released pipeline: production `levante_metadata_scoring:e97h:v2_4`, as used in the tasks paper |
 | **N0** | D0 | the new pipeline (levantemodels `r str_sub(manifests[["stage1a"]]$packages$levantemodels, 1, 7)`) |
 | **N1** | D1 | the new pipeline |
+| **A2** | N1, plus D2 | N1's models, with each D2 dataset of at least 100 runs added as a group: its latent mean and variance are estimated, with every item parameter and every N1 group fixed |
 
 **What the new pipeline changes** (the R0 vs N0 contrast):
 
@@ -241,6 +281,7 @@ timed trials with the v1 items, as production does.
 | Data, through the models | N0→Dk vs N1→Dk | How do the models change with the new data? |
 | Data, through the sample | X→D0 vs X→D1 | How does the new data change the metrics under the same models? |
 | Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+| Added groups | N1→D2 vs A2→D2 | What does scoring the other sites under their own priors change? N1 scores them under the pooled prior of its four datasets. |
 
 ## Findings
 
@@ -298,16 +339,47 @@ timed trials with the v1 items, as production does.
 - **All `r nrow(new_fits)` new-pipeline models converged**, with finite
   likelihoods for `r sum(new_fits$finite)`.
 
-**Status.** Preliminary. Before release, three decisions are open:
+```{r}
+#| results: asis
+#| eval: !expr has_added
+lowest <- added_moved |> slice_min(mean_shift, n = 1)
+highest <- added_moved |> slice_max(mean_shift, n = 1)
+narrowest <- added_moved |> slice_min(sd_ratio, n = 1)
+cell <- \(df) glue("{df$task}, {dataset_name(df$dataset)}")
+cat(glue("
+- **A2 adds the other sites to N1 without changing any of N1's scores.**
+  {nrow(added_groups)} task × dataset groups, from {n_distinct(added_groups$group)} datasets, have
+  at least 100 runs and are added. A2 scores D0 and D1 exactly as N1 (r ≥
+  {f3(min(added_vs_n1$r))}, mean change at most {signif(max(abs(added_vs_n1$mean_shift)), 2)} logits), and
+  the D2 datasets too small to add keep N1's pooled prior (mean change at most
+  {signif(not_added_max, 2)}).
+- **Under their own priors, the added datasets keep their rank order, but the
+  lowest-scoring ones score lower and spread less.** Their scores correlate with
+  N1's pooled-prior scores at r ≥ {f2(min(added_moved$r))}. Mean changes range from
+  {f2(lowest$mean_shift)} ({cell(lowest)}) to {f2(highest$mean_shift)} ({cell(highest)}), and the
+  spread of scores shrinks to as little as {f2(narrowest$sd_ratio)} of N1's ({cell(narrowest)})
+  (@fig-added-scores).
+- **Item fit suggests scalar invariance doesn't hold for some added datasets.**
+  The share of items with infit outside 0.7–1.3 is more than
+  {round(100 * misfit_margin)} percentage points above the most among N1's four datasets in
+  {paste(glue('{misfit_worse$task}, {dataset_name(misfit_worse$group)} ({fmt_pct(misfit_worse$misfit)}, against at most {fmt_pct(misfit_worse$n1_max)})'), collapse = '; ')}
+  (Rasch tasks only; @tbl-added-fit).
+
+"))
+```
+
+**Status.** Preliminary. Before release, `r if (has_added) "four" else "three"` decisions are open:
 
 - the model-type changes above. If Hearts and Flowers moves to 2PL, its timed
   v2 items keep the 0.5 guessing floor, since floors are estimated only in
   Rasch models;
 - whether to re-anchor on Leipzig or link each calibration to the previous
   scale;
-- the local-dependence (Q3) flag rule.
+- the local-dependence (Q3) flag rule`r if (has_added) ";" else "."`
+`r if (has_added) glue("- whether to score the other sites with A2, given the item misfit in {paste(unique(misfit_worse$task), collapse = ' and ')}, or wait for a refit that includes them (N2).") else ""`
 
-Adding other sites is on hold until the four-dataset models are settled.
+Refitting with the other sites (N2, N3) is on hold until the four-dataset models
+are settled. A2 adds them without refitting.
 
 ## What releasing the new models would change
 
@@ -804,20 +876,9 @@ under N1, so their scores don't change (last table). A2 assumes scalar
 invariance holds for the added datasets; their item fit below is the check.
 
 ```{r}
-added_stage <- "stage2a_added"
-has_added <- file.exists(here("calibration", added_stage, "metrics", "added_groups_shift.csv"))
-read_added <- \(file) {
-  read_csv(here("calibration", added_stage, file), show_col_types = FALSE) |>
-    mutate(across(any_of("task"), \(t) factor(task_labels[t], levels = task_labels[task_order])))
-}
-dataset_name <- \(d) coalesce(unname(dataset_labels_named[d]), d)
-```
-
-```{r}
 #| eval: !expr has_added
 #| label: tbl-added-groups
 #| tbl-cap: "Added groups: runs, model items answered, and latent mean and variance (SE) on N1's scale."
-added_groups <- read_added("added_groups.csv")
 added_groups |>
   transmute(Task = task, Dataset = dataset_name(group), Runs = n_runs, Items = n_items,
             Mean = glue("{f2(mean)} ({f2(mean_se)})"), Variance = glue("{f2(var)} ({f2(var_se)})")) |>
@@ -871,12 +932,9 @@ ggplot(added_scores, aes(score_pooled, score, colour = dataset, shape = dataset)
 
 ```{r}
 #| eval: !expr has_added
-# A2 leaves N1's groups unchanged, so it should score D0 and D1 exactly as N1
-same_as_n1 <- read_added("metrics/change_scores.csv") |>
-  filter(vs == "N1", dataset != "all")
 ```
 
-`r if (has_added) glue("Check: on D0 and D1, A2 and N1 scores correlate at least {f2(min(same_as_n1$r))}, with mean changes of at most {signif(max(abs(same_as_n1$mean_shift)), 2)} logits.") else "A2 has not been run yet."`
+`r if (has_added) glue("Check: on D0 and D1, A2 and N1 scores correlate at least {f2(min(added_vs_n1$r))}, with mean changes of at most {signif(max(abs(added_vs_n1$mean_shift)), 2)} logits.") else "A2 has not been run yet."`
 
 ```{r}
 #| eval: !expr has_added
