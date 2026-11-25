@@ -73,8 +73,27 @@ partitions <- \(items) {
     schemes)
 }
 
-fit_classes <- \(rec, rows, classes) {
-  vals <- model_vals(rec)
+# the stored model's parameter table, for a sample of its runs: presentations
+# with a single response category in the sample are dropped, and the rest keep
+# the stored values, estimation flags, bounds and priors
+sample_pars <- \(rec, rows) {
+  dat <- rec@data[rows, , drop = FALSE]
+  group <- factor(rec@groups[rows], levels = rec@group_names)
+  keep <- apply(dat, 2, \(x) n_distinct(na.omit(x)) > 1)
+  dat <- dat[, keep, drop = FALSE]
+  stored <- model_vals(rec)
+  vals <- multipleGroup(dat, model = 1, group = group, itemtype = "2PL", pars = "values")
+  # overwrite in place: mirt needs the table's columns as it generated them
+  idx <- match(paste(vals$group, vals$item, vals$name), paste(stored$group, stored$item, stored$name))
+  stopifnot("parameters missing from the stored model" = !anyNA(idx))
+  for (col in c("value", "lbound", "ubound", "est", "prior.type", "prior_1", "prior_2")) {
+    vals[[col]] <- stored[[col]][idx]
+  }
+  list(data = dat, group = group, vals = vals)
+}
+
+fit_classes <- \(s, classes) {
+  vals <- s$vals
   base <- str_remove(vals$item, "-\\d+$")
   vals$value[vals$name == "a1"] <- 1
   # intercepts shared by an item's presentations and groups (scalar); slopes
@@ -82,9 +101,8 @@ fit_classes <- \(rec, rows, classes) {
   constrain <- c(split(vals$parnum[vals$name == "d"], base[vals$name == "d"]),
                  split(vals$parnum[vals$name == "a1"], classes[base[vals$name == "a1"]])) |>
     unname()
-  multipleGroup(rec@data[rows, ], model = 1,
-                group = factor(rec@groups[rows], levels = rec@group_names),
-                itemtype = "2PL", pars = vals, constrain = constrain, verbose = FALSE)
+  multipleGroup(s$data, model = 1, group = s$group, itemtype = "2PL", pars = vals,
+                constrain = constrain, verbose = FALSE)
 }
 
 read_overlap_2pl <- \(stage) {
@@ -114,11 +132,18 @@ samples <- list(
   list(sample = "N1, half B", rec = n1, rows = which(run_half == "B")),
   list(sample = "N0", rec = n0, rows = seq_along(n0@runs)))
 
+# each sample's fits run in parallel and are kept in calibration/cache/ (delete
+# a sample's file to refit it)
+cache_dir <- here("calibration/cache/sds_slopes")
+dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
 results <- map(samples, \(s) {
+  cache_file <- file.path(cache_dir, paste0(make.names(s$sample), ".rds"))
+  if (file.exists(cache_file)) return(read_rds(cache_file))
   items <- unique(str_remove(colnames(s$rec@data), "-\\d+$"))
-  map(partitions(items), \(p) {
-    message(s$sample, ": ", p$name)
-    mod <- fit_classes(s$rec, s$rows, p$classes)
+  sp <- sample_pars(s$rec, s$rows)
+  message(s$sample, ": ", length(partitions(items)), " partitions")
+  res <- parallel::mclapply(partitions(items), \(p) {
+    mod <- fit_classes(sp, p$classes)
     slopes <- coef(mod, simplify = TRUE)[[1]]$items[, "a1"] |>
       enframe("column", "a1") |>
       mutate(item = str_remove(column, "-\\d+$"), class = p$classes[item]) |>
@@ -127,7 +152,11 @@ results <- map(samples, \(s) {
                       n_items = length(items), n_runs = length(s$rows),
                       logLik = extract.mirt(mod, "logLik"), BIC = extract.mirt(mod, "BIC")),
          slopes = slopes |> mutate(sample = s$sample, scheme = p$name, .before = 1))
-  })
+  }, mc.cores = 8)
+  failed <- map_lgl(res, \(r) inherits(r, "try-error"))
+  if (any(failed)) stop(s$sample, ": ", sum(failed), " fits failed: ", res[[which(failed)[1]]])
+  write_rds(res, cache_file)
+  res
 }) |> list_flatten()
 
 fits <- map(results, "fit") |> list_rbind() |>

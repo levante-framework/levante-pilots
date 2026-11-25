@@ -217,13 +217,17 @@ read_added <- \(file) {
     mutate(across(any_of("task"), \(t) factor(task_labels[t], levels = task_labels[task_order])))
 }
 dataset_name <- \(d) coalesce(unname(dataset_labels_named[d]), d)
-# item fit of the added datasets counts only items with at least this many
+# every dataset scored under its own prior, the pooled prior, or without a
+# prior (03_summaries/calibration/prior_scoring.R)
+has_prior <- has_added && file.exists(here("calibration", added_stage, "metrics", "prior_scoring.csv"))
+method_labels <- c(own = "Own prior (EAP)", pooled = "Pooled prior (EAP)", wle = "No prior (WLE)")
+# the worst-fitting items table counts only items with at least this many
 # responses in the dataset: infit of an item few runs answered is mostly noise
-# (most items with under 10 responses fall outside 0.7-1.3)
 min_fit_responses <- 30
-# an added dataset fits worse if its share of misfitting items is more than
-# this above the most among N1's datasets
-misfit_margin <- .05
+# an added dataset's items behave differently if its share of items off
+# (03_summaries/calibration/item_dif.R) is more than this above the most among
+# N1's datasets
+dif_margin <- .05
 if (has_added) {
   d2_manifest <- read_yaml(here("calibration", "stage2a", "manifest.yml"))
   d2_last <- read_rds(here("calibration", "stage2a", "01_fetched_data", "run_data.rds")) |>
@@ -248,42 +252,21 @@ if (has_added) {
     summarise(n = n(), rxx = var(score) / (var(score) + mean(se^2)), .by = c(calibration, task, dataset)) |>
     pivot_wider(names_from = calibration, values_from = rxx) |>
     mutate(change = A2 - N1)
-  # item infit per dataset (Rasch tasks), for items with at least
-  # min_fit_responses responses in the dataset
-  item_responses <- read_rds(here("calibration", added_stage, "02_scoring_outputs", "all_coefs.rds")) |>
-    filter(model_set == "multigroup_dataset", subset == "all_items") |>
-    distinct(task, group, item, n_responses) |>
-    mutate(task = factor(task_labels[task], levels = task_labels[task_order]))
-  fit_items_all <- read_added("metrics/fit_items.csv") |>
-    filter(itemtype == "rasch", is.finite(infit)) |>
-    mutate(item_uid = str_remove(item, "-\\d+$")) |>
-    inner_join(item_responses, by = c("task", "group", "item_uid" = "item"))
-  fit_items_a2 <- fit_items_all |> filter(n_responses >= min_fit_responses)
-  # share of items with infit outside 0.7-1.3, for the added datasets against
-  # N1's datasets; flagged if more than misfit_margin above the most among N1's
-  misfit_shares <- \(fit_items) {
-    fit_items |>
-      summarise(items = n(), misfit = mean(infit < .7 | infit > 1.3), .by = c(task, group)) |>
-      left_join(added_groups |> distinct(task, group) |> mutate(added = TRUE), by = c("task", "group")) |>
-      mutate(added = coalesce(added, FALSE))
-  }
-  worse_than_n1 <- \(shares) {
-    shares |>
-      filter(added) |>
-      left_join(shares |> filter(!added) |>
-                  summarise(n1_min = min(misfit), n1_max = max(misfit), .by = task),
-                by = "task") |>
-      filter(misfit > n1_max + misfit_margin) |>
-      arrange(task, -misfit)
-  }
-  added_misfit <- misfit_shares(fit_items_a2)
-  n1_misfit <- added_misfit |>
-    filter(!added) |>
-    summarise(n1_min = min(misfit), n1_max = max(misfit), .by = task)
-  misfit_worse <- worse_than_n1(added_misfit)
-  # tasks flagged only when items with few responses count
-  few_response_tasks <- setdiff(unique(worse_than_n1(misfit_shares(fit_items_all))$task),
-                                unique(misfit_worse$task))
+  # items whose observed accuracy in a dataset differs from what the model
+  # expects from its runs' scores by more than .10 (|z| > 3, at least 30
+  # responses; item_dif.R): in the added datasets against N1's own
+  item_dif <- read_added("metrics/item_dif.csv")
+  dif_shares <- item_dif |>
+    summarise(items = n(), off = mean(off), .by = c(task, dataset)) |>
+    left_join(added_groups |> distinct(task, group) |> mutate(added = TRUE),
+              by = c("task", "dataset" = "group")) |>
+    mutate(added = coalesce(added, FALSE))
+  dif_n1 <- dif_shares |> filter(!added) |> summarise(n1_max = max(off), .by = task)
+  dif_worse <- dif_shares |>
+    filter(added) |>
+    left_join(dif_n1, by = "task") |>
+    filter(off > n1_max + dif_margin) |>
+    arrange(task, -off)
 }
 ```
 
@@ -436,12 +419,36 @@ cat(glue("
   (@fig-added-scores). With less spread, their empirical reliability is the same
   or lower than under N1, by up to {f2(-rxx_drop$change)} ({cell(rxx_drop)}, {f2(rxx_drop$N1)} →
   {f2(rxx_drop$A2)}; @tbl-added-rxx).
-- **Item fit suggests scalar invariance doesn't hold for some added datasets.**
-  The share of items with infit outside 0.7–1.3 is more than
-  {round(100 * misfit_margin)} percentage points above the most among N1's four datasets in
-  {paste(glue('{misfit_worse$task}, {dataset_name(misfit_worse$group)} ({fmt_pct(misfit_worse$misfit)}, against at most {fmt_pct(misfit_worse$n1_max)})'), collapse = '; ')}
-  (Rasch tasks, items with at least {min_fit_responses} responses in the dataset;
-  @tbl-added-fit, @fig-added-infit).{if (length(few_response_tasks) > 0) glue(' Counting every item would also flag {paste(few_response_tasks, collapse = \" and \")}, but only through items few runs answered.') else ''}
+- **Some items behave differently in the added datasets, mostly in Math.** An item
+  is off in a dataset when its observed accuracy differs from what the model
+  expects from the runs' scores by more than .10 (|z| > 3). The share of items off
+  is more than {round(100 * dif_margin)} percentage points above the most among N1's four datasets in
+  {paste(glue('{dif_worse$task}, {dataset_name(dif_worse$dataset)} ({fmt_pct(dif_worse$off)}, against at most {fmt_pct(dif_worse$n1_max)})'), collapse = '; ')}
+  (@tbl-added-dif, @tbl-added-dif-items).
+
+"))
+```
+
+```{r}
+#| results: asis
+#| eval: !expr has_prior
+prior_f <- read_added("metrics/prior_scoring.csv") |>
+  mutate(gap = mean - mean[dataset == "pilot_mpieva_de_main"], .by = c(task, method)) |>
+  filter(dataset != "pilot_mpieva_de_main")
+ratio_of <- \(m) prior_f |> select(task, dataset, method, gap) |>
+  pivot_wider(names_from = method, values_from = gap) |>
+  filter(abs(own) > .25) |> summarise(r = median(.data[[m]] / own)) |> pull(r)
+rxx_f <- read_added("metrics/prior_scoring.csv") |> select(task, dataset, method, rxx) |>
+  pivot_wider(names_from = method, values_from = rxx)
+cat(glue("
+- **Scoring every dataset under the pooled prior would understate the gaps
+  between datasets; scoring without a prior would add noise.** Under each
+  dataset's own prior the same responses score lower in a dataset with a lower
+  mean, but the gaps between datasets match those without any prior (WLE: a
+  median of {f2(ratio_of('wle'))} of their size). The pooled prior shrinks them to
+  {f2(ratio_of('pooled'))} of their size. WLE treats the same responses the same and
+  keeps the gaps, but its reliability is a median of
+  {f2(median(rxx_f$own - rxx_f$wle))} lower (@fig-prior-gaps, @tbl-prior).
 
 "))
 ```
@@ -453,14 +460,20 @@ cat(glue("
 - each calibration is linked to the previous scale instead of re-anchored on
   Leipzig (`r latest`);
 - residual correlations are flagged at |Q3 − mean Q3| > .2 for pairs given
-  together at least 200 times. The tables below still use the earlier rule
-  (50).
+  together at least 200 times;
+- Same and Different gets one slope per class of items (the match blocks'
+  first picks, later picks and picks after an error; the same and dimensions
+  blocks). This fits considerably better than Rasch or the 2PL, and unlike
+  Rasch doesn't compress the Colombian datasets' variability. Its scale changes
+  with this release;
+- story 13's false-belief item (Stories) and `vocab_word_intersection` are
+  excluded in Spanish, after translation problems: both stay below chance, or
+  flat, at every age;
+- the other sites are scored with A2, with Math's differential item
+  functioning documented for them. The younger-sibling datasets are left out.
 
-Before release, `r if (has_added) "two decisions are" else "one decision is"` open:
-
-- Same and Different's model (2PL by BIC, against Rasch in R0 and in the Same
-  and Different study). It stays unlinked until then`r if (has_added) ";" else "."`
-`r if (has_added) glue("- whether to score the other sites with A2, given the item misfit in {paste(unique(misfit_worse$task), collapse = ' and ')}, or wait for a refit that includes them (N2). A2 is built on N1 and will be redone on {latest}.") else ""`
+This report shows the calibrations before these changes. A refit of N1 with
+them, relinked to R0's scale, comes next, and A2 will be redone on it.
 
 Refitting with the other sites (N2, N3) is on hold until the four-dataset models
 are settled. A2 adds them without refitting.
@@ -879,7 +892,9 @@ fit_items |>
 ```
 
 Residual correlations are computed only for multigroup tasks, for item pairs given
-together at least 50 times. Absolute fit statistics (M2, PV-Q1) are too slow to
+together at least 50 times, which also set the mean. A pair is flagged only if
+given together at least 200 times, since at 50 sampling error alone (about .14)
+would flag many pairs. Absolute fit statistics (M2, PV-Q1) are too slow to
 compute for every calibration and are left out. Of the
 `r nrow(fit_models)` registry models,
 `r sum(fit_models$converged, na.rm = TRUE)` report convergence and
@@ -1051,7 +1066,8 @@ dataset with at least 100 runs gets its own latent mean and variance. These are
 estimated with every item parameter and every N1 group's distribution fixed.
 Smaller datasets are scored under the pooled prior of N1's four datasets, as
 under N1, so their scores don't change (last table). A2 assumes scalar
-invariance holds for the added datasets; their item fit below is the check.
+invariance holds for the added datasets; the check is whether their items behave as the model expects from their scores
+(@tbl-added-dif).
 
 ```{r}
 #| eval: !expr has_added
@@ -1118,6 +1134,106 @@ added_rxx |>
   kable()
 ```
 
+### Own prior, pooled prior or no prior
+
+```{r}
+#| eval: !expr has_prior
+prior <- read_added("metrics/prior_scoring.csv") |>
+  mutate(method = factor(method, levels = names(method_labels), labels = method_labels))
+prior_scores <- read_rds(file.path(scores_dir, "prior_scores.rds")) |>
+  mutate(task = factor(task_labels[task], levels = task_labels[task_order]))
+# each dataset's mean relative to Leipzig's, per task and method: the gaps
+# between datasets
+prior_gaps <- prior |>
+  mutate(gap = mean - mean[dataset == "pilot_mpieva_de_main"], .by = c(task, method)) |>
+  filter(dataset != "pilot_mpieva_de_main")
+gap_ratio <- prior_gaps |>
+  select(task, dataset, method, gap) |>
+  pivot_wider(names_from = method, values_from = gap) |>
+  mutate(pooled_ratio = .data[[method_labels[["pooled"]]]] / .data[[method_labels[["own"]]]],
+         wle_ratio = .data[[method_labels[["wle"]]]] / .data[[method_labels[["own"]]]]) |>
+  filter(abs(.data[[method_labels[["own"]]]]) > .25)
+rxx_by_method <- prior |>
+  select(task, dataset, method, rxx) |>
+  pivot_wider(names_from = method, values_from = rxx) |>
+  mutate(wle_drop = .data[[method_labels[["own"]]]] - .data[[method_labels[["wle"]]]])
+wle_worst <- rxx_by_method |> slice_max(wle_drop, n = 1)
+```
+
+A scalar multigroup model gives every dataset its own latent mean and variance,
+and an EAP score is pulled towards its dataset's mean. The same responses
+therefore score lower in a dataset whose mean is lower. Two alternatives avoid
+this:
+
+- **Pooled prior:** score every dataset, including N1's own four, under the
+  pooled distribution of N1's four datasets. This is what datasets that aren't
+  in the model already get.
+- **No prior (WLE):** weighted likelihood estimates use the responses alone.
+  They are noisier, but finite even for a run with every item right or wrong.
+
+All three use A2's item parameters (N1's, on N1's scale). N1's four datasets
+are scored on D1, and the added datasets on D2.
+
+`r if (has_prior) glue("The two alternatives differ in what they give up. Without a prior, the gaps between datasets are almost the same as under each dataset's own prior (a median of {f2(median(gap_ratio$wle_ratio))} of their size; datasets more than 0.25 logits from Leipzig). So the own priors don't push the datasets apart; they reflect gaps the responses show. The pooled prior shrinks the gaps, to a median of {f2(median(gap_ratio$pooled_ratio))} of their size, by pulling every dataset towards the pooled mean: it gives the same responses the same score, but understates how far apart the datasets are. WLE does both, but is noisier: its reliability is a median of {f2(median(rxx_by_method$wle_drop))} lower than under the own prior, and up to {f2(max(rxx_by_method$wle_drop))} lower ({wle_worst$task}, {dataset_name(wle_worst$dataset)}). The pooled prior's reliability is about the same as the own prior's. Rank order within a dataset barely changes under either (r ≥ {f2(min(filter(prior, method != method_labels[['own']])$r_own))} with the own-prior scores).") else ''`
+
+```{r}
+#| eval: !expr has_prior
+#| label: fig-prior-scores
+#| dev: "jpeg"
+#| dev.args: !expr list(quality = 85)
+#| fig-cap: "Each run's score under the pooled prior of N1's four datasets (top) and without a prior (WLE, bottom), against its score under its own dataset's prior, for N1's four datasets (D1) and the added datasets (D2). The dashed line is equality: under the pooled prior, datasets with a low mean move up and datasets with a high mean move down."
+#| fig-width: 12
+#| fig-height: 6.5
+prior_pairs <- prior_scores |>
+  filter(method != "own") |>
+  inner_join(prior_scores |> filter(method == "own") |> select(task, run_id, own = score),
+             by = c("task", "run_id")) |>
+  filter(is.finite(score), is.finite(own)) |>
+  mutate(method = factor(method_labels[method], levels = method_labels[-1]))
+prior_datasets <- c(pilots, sort(setdiff(unique(prior_pairs$dataset), pilots)))
+ggplot(prior_pairs, aes(own, score, colour = dataset)) +
+  geom_abline(colour = "grey60", linetype = "dashed") +
+  geom_point(size = .4, alpha = .3) +
+  facet_grid(method ~ task, scales = "free", labeller = labeller(task = label_wrap_gen(9))) +
+  scale_colour_manual(values = dataset_pal[prior_datasets], breaks = prior_datasets,
+                      labels = dataset_name, name = NULL) +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1), nrow = 2)) +
+  labs(x = "Score under the dataset's own prior", y = "Score") +
+  theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 9))
+```
+
+```{r}
+#| eval: !expr has_prior
+#| label: fig-prior-gaps
+#| fig-cap: "Each dataset's mean score relative to Leipzig's, by scoring method. The pooled prior pulls datasets towards the pooled mean; WLE shows the gaps without any prior."
+#| fig-width: 10
+#| fig-height: 5.5
+prior_gaps |>
+  mutate(dataset = factor(dataset_name(dataset), levels = dataset_name(prior_datasets))) |>
+  ggplot(aes(gap, fct_rev(dataset), colour = method)) +
+  geom_vline(xintercept = 0, colour = "grey60") +
+  geom_point(size = 2, position = position_dodge(width = .6)) +
+  facet_wrap(vars(task), nrow = 2, labeller = labeller(task = label_wrap_gen(14))) +
+  scale_colour_brewer(palette = "Set1", name = NULL) +
+  labs(x = "Mean score relative to Leipzig (logits)", y = NULL) +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| eval: !expr has_prior
+#| label: tbl-prior
+#| tbl-cap: "Mean score relative to Leipzig / empirical reliability, by scoring method, per task and dataset. WLE reliability is (var(θ) − mean SE²) / var(θ), since WLE isn't shrunk."
+prior |>
+  mutate(gap = mean - mean[dataset == "pilot_mpieva_de_main"], .by = c(task, method)) |>
+  mutate(value = glue("{f2(gap)} / {f2(rxx)}")) |>
+  select(task, dataset, method, value) |>
+  pivot_wider(names_from = method, values_from = value) |>
+  mutate(Dataset = dataset_name(dataset)) |>
+  select(Task = task, Dataset, any_of(unname(method_labels))) |>
+  arrange(Task, Dataset) |>
+  kable()
+```
+
 ```{r}
 #| eval: !expr has_added
 ```
@@ -1126,50 +1242,28 @@ added_rxx |>
 
 ```{r}
 #| eval: !expr has_added
-#| label: tbl-added-fit
-#| tbl-cap: !expr glue("Item fit of the added datasets under the fixed item parameters. Share of items with infit outside 0.7–1.3, against the range over N1's own four datasets (Rasch models only; items with at least {min_fit_responses} responses in the dataset).")
-added_misfit |>
+#| label: tbl-added-dif
+#| tbl-cap: "Items that behave differently: share of items whose observed accuracy in the dataset differs from what the model expects from its runs' scores by more than .10 (|z| > 3; items with at least 30 responses), in each added dataset under A2, against the most among N1's own four datasets on D1. Unlike infit's 0.7–1.3 rule, whose noise depends on the number of responses, this compares datasets of different sizes on the same footing."
+dif_shares |>
   filter(added) |>
-  left_join(n1_misfit, by = "task") |>
-  transmute(Task = task, Dataset = dataset_name(group), Items = items,
-            `Infit outside 0.7–1.3` = fmt_pct(misfit),
-            `N1 datasets` = glue("{fmt_pct(n1_min)}–{fmt_pct(n1_max)}")) |>
+  left_join(dif_n1, by = "task") |>
+  transmute(Task = task, Dataset = dataset_name(dataset), Items = items,
+            `Items off` = fmt_pct(off), `N1 datasets, most` = fmt_pct(n1_max)) |>
   arrange(Task, Dataset) |>
   kable()
 ```
 
 ```{r}
 #| eval: !expr has_added
-#| label: fig-added-infit
-#| fig-cap: !expr glue("Item infit in each added dataset under A2, against the same item's mean infit in N1's four datasets (Rasch models only; items with at least {min_fit_responses} responses in the dataset, log scales). The shaded square is 0.7–1.3 on both axes and the dashed line is equality; items above it fit worse in the added dataset than in N1's.")
-#| fig-width: 10
-#| fig-height: 4.5
-infit_pairs <- fit_items_a2 |>
-  semi_join(added_groups, by = c("task", "group")) |>
-  select(task, item, group, infit) |>
-  inner_join(fit_items_a2 |>
-               anti_join(added_groups, by = c("task", "group")) |>
-               summarise(infit_n1 = mean(infit, na.rm = TRUE), .by = c(task, item)),
-             by = c("task", "item")) |>
-  filter(is.finite(infit), is.finite(infit_n1)) |>
-  mutate(task = fct_drop(task))
-infit_datasets <- sort(unique(infit_pairs$group))
-ggplot(infit_pairs, aes(infit_n1, infit, colour = group, shape = group)) +
-  annotate("rect", xmin = .7, xmax = 1.3, ymin = .7, ymax = 1.3, fill = "grey92") +
-  geom_abline(colour = "grey60", linetype = "dashed") +
-  geom_point(size = 1.2, alpha = .6) +
-  facet_wrap(vars(task), nrow = 1) +
-  scale_x_log10() +
-  scale_y_log10() +
-  scale_colour_manual(values = dataset_pal[infit_datasets], labels = dataset_name, name = NULL) +
-  scale_shape_manual(values = set_names(c(16, 17, 15, 18)[match(infit_datasets, added_datasets)], infit_datasets),
-                     labels = dataset_name, name = NULL) +
-  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
-  labs(x = "Item infit, mean of N1's datasets", y = "Item infit, added dataset (A2)") +
-  theme(aspect.ratio = 1, legend.position = "bottom",
-        strip.text = element_text(face = "bold", size = 10))
-```
-
+#| label: tbl-added-dif-items
+#| tbl-cap: "The items off in the added datasets flagged in the table above, with observed and expected accuracy. In Math, Berlin (MPIB) finds number identification harder than expected, Sheffield fractions, and UTDT arithmetic, while UTDT finds number identification easier."
+item_dif |>
+  semi_join(dif_worse, by = c("task", "dataset")) |>
+  filter(off) |>
+  arrange(task, dataset, diff) |>
+  transmute(Task = task, Dataset = dataset_name(dataset), Item = item_uid, Responses = n,
+            Observed = f2(obs), Expected = f2(exp), Difference = f2(diff)) |>
+  kable()
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-not-added

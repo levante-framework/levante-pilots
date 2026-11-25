@@ -106,6 +106,7 @@ a below-chance screen of D1 against `levante-analysis/register/fixes.csv`
 | `math_fraction_28_39_712` | es-CO | 0 | 32 | .25 |
 | `math_fraction_13_23_1` | es-CO | .13 | 127 | .25 |
 | `tom_story13_reality_known_false_belief` | es-CO, es-AR | .24 | 1,374 | .5 |
+| `vocab_word_intersection` | es-AR (es-CO: flat with age) | .16 | 505 | .25 |
 
 `math_fraction_28_39_712` was already excluded for de-DE. The first three rows
 are scoped to es-CO, where the evidence is; whether to extend them to es-AR (as
@@ -129,6 +130,25 @@ excluded:
   at 10+, n = 101);
 - story 13's in en-GB (Sheffield, D2): about .47, n ≈ 60, against .86–1.0 for
   story 1.
+
+**D2 screen** (2026-11-25, `03_summaries/calibration/below_chance.R stage2a`,
+writing `calibration/stage2a/below_chance.csv`):
+- **The rule:** item × language accuracy below chance at one-sided binomial
+  p < .01, with at least 20 responses, in the datasets the stage adds. Each hit
+  is judged by its accuracy by age: a hit that rises with age is developmental.
+- **Hits:** 10 cells.
+  - `vocab_word_intersection` in es-AR (.06–.21 at every age) is excluded for
+    es-AR and es-CO. In es-CO, which is in the pilots, it is above chance but
+    flat with age (.34–.46), while de-DE, en-GB and en-US rise to .87–.99.
+  - Story 13's false-belief item was already excluded.
+  - Kept, since they rise with age:
+    - the moral-reasoning items of stories 14 (es-AR), 2 and 8 (es-CO, the
+      younger-sibling datasets);
+    - `swr_etsuriod`.
+  - Kept: `math_fraction_512_16_14` in en-GB (.06, n = 51). Sheffield's
+    children are 6–10, while the other languages' responses come from 10+, so
+    age and language can't be separated.
+  - Not modelled: the two `sre` hits.
 
 Other below-chance items stay in:
 - the es-CO swr words: in lexical decision this can be by design (register
@@ -352,10 +372,57 @@ of the four pilots don't change.
     D2 datasets that aren't added exactly as N1 (`added_groups_shift`);
   - the D2 datasets' scores under A2 against N1's pooled prior
     (`added_groups_shift`);
-  - infit of the added datasets under the fixed item parameters
-    (`fit_items`). This is the check on scalar invariance for them. The
-    below-chance screen should run on the D2 data first, as for any new
-    dataset.
+  - **The check on scalar invariance for the added datasets** (decided
+    2026-11-25; `03_summaries/calibration/item_dif.R`): observed against
+    expected accuracy per item × dataset, given the runs' scores.
+    - An item is off if they differ by more than .10, with |z| > 3 and at
+      least 30 responses.
+    - A dataset is flagged if its share of items off is more than 5 points
+      above the most among N1's datasets on D1.
+    - It replaces the infit 0.7–1.3 rule, whose noise depends on the number
+      of responses. On that rule the Colombian datasets looked clean, though
+      21–24% of their Math items have |z| > 2, and Berlin and Sheffield were
+      flagged mostly for having fewer responses.
+  - **The below-chance screen runs on the added data first**, as for any new
+    dataset (`below_chance.R`).
+  - **Result on A2** (2026-11-25):
+    - Math is the only task where the added datasets clearly differ: 9–14% of
+      items are off, against at most 2% in N1's datasets. Each site has a
+      profile: Berlin finds number identification harder than expected,
+      Sheffield fractions, and UTDT arithmetic harder and number
+      identification easier, which suggests curriculum differences.
+    - UTDT's shape rotation is off on the polygon items, which have the
+      suspected key problem (register row 20).
+    - The younger-sibling datasets are off in Stories and H&F, but they are
+      left out of A2.
+    - Decision: score the added sites with A2, and document Math's
+      differential item functioning for them. Address it in N2 (e.g. partial
+      invariance).
+
+## Group priors in scoring
+
+**Question (2026-11-25):** under each dataset's own prior, the same responses
+score lower in a dataset with a lower mean. Should every dataset be scored
+under one pooled prior instead, or without a prior (WLE)?
+
+`03_summaries/calibration/prior_scoring.R` scores N1's four datasets (D1) and
+A2's added datasets (D2) three ways with A2's models: own prior (EAP), the
+pooled prior of N1's four datasets (EAP), and WLE. Results (open for
+decision):
+- **Gaps between datasets:** WLE, which uses no prior, gives almost the same
+  gaps as the own priors (a median of .97 of their size, for datasets more than
+  0.25 logits from Leipzig). So the own priors reflect gaps in the responses
+  rather than creating them. The pooled prior shrinks the gaps to .82 of their
+  size, e.g. ToM rural Colombia −2.01 → −1.49.
+- **The tradeoff:**
+  - the pooled prior gives the same responses the same score, but understates
+    how far apart the datasets are;
+  - WLE does both, but is noisier: reliability is a median of .02 lower than
+    under the own priors, and up to .22 lower (SDS, Berlin), mostly in ToM and
+    SDS.
+- **Other details:**
+  - Warm's WLE is finite even for runs with every item right or wrong;
+  - rank order within a dataset barely changes under any method (r ≥ .95).
 
 ## Scale linking
 
@@ -584,23 +651,22 @@ Done:
   variability better than Rasch. The classes are being checked
   (`sds_slopes.R`). It needs slope-class constraints in levantemodels'
   fitting, and SDS's scale breaks with this release, as ToM's does.
-- Exclude story 13's false-belief item for es-CO and es-AR (see "Below-chance
-  exclusions").
+- Exclude story 13's false-belief item and `vocab_word_intersection` for
+  es-CO and es-AR (see "Below-chance exclusions").
+- Score the added sites with A2, with Math's differential item functioning
+  documented. Its invariance check is now `item_dif.R` (see "Adding groups").
+- Q3: applied in `metrics.R` (flagged only with ≥ 200 co-responses; the mean
+  Q3 still uses pairs with ≥ 50).
 
 Next:
 7. Investigations:
-   - SDS: settle the slope classes;
-   - A2: run the below-chance screen on the D2 data;
-   - A2: find which Math items misfit in Berlin (MPIB) and Sheffield, and
-     check the infit cutoffs (≥ 30 responses, 5 points above N1's worst).
-     Then decide whether to score the other sites with A2.
+   - SDS: settle the slope classes.
 8. Apply the decisions:
-   - the Q3 rule in `metrics.R`;
    - the H&F model override: done in N1L (`selection_overrides` in
      `stages.R`). In a refit, put it in `02_compare_models.qmd`.
 
-   A refit is now needed, for the SDS slope classes and the story 13
-   exclusion (and any change from the D2 screen). Move to a levantemodels pin
+   A refit is now needed, for the SDS slope classes and the story 13 and
+   `vocab_word_intersection` exclusions. Move to a levantemodels pin
    that includes #43, #47 and the slope-class constraints. Rerun the scoring
    prep and the fit, then relink with `linking.R` and `link_scale.R`. Redo A2
    on the relinked calibration, without the `*_intl_ys` datasets.

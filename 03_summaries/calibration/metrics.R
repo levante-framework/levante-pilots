@@ -45,7 +45,8 @@ min_retest_gap <- 2/12 # years: a run this soon after the previous one is droppe
 max_retest_gap <- 8/12 # years
 min_retest_pairs <- 20
 min_age_runs <- 20     # first runs needed for a task x dataset's age relation
-min_q3_pairs <- 50     # co-responses needed for an item pair's Q3
+min_q3_pairs <- 50     # co-responses needed for an item pair's Q3 (and the mean Q3)
+min_q3_flag <- 200     # co-responses needed for a pair to be flagged
 
 stage_file <- \(s, ...) here("calibration", s, ...)
 out_dir <- stage_file(stage, "metrics")
@@ -575,9 +576,12 @@ fits <- item_person_fit(mods)
 unnest_fit <- \(part) fits |> select(task, subset, itemtype, stats) |>
   mutate(stats = map(stats, part)) |> unnest(stats)
 write_metric(unnest_fit("items"), "fit_items")
-write_metric(unnest_fit("q3") |> filter(abs(q3_dev) > .2), "fit_q3_flagged")
+# a pair is flagged only with enough co-responses that sampling error (about
+# .14 at 50, .07 at 200) is well under the .2 threshold (decided 2026-11-24)
+q3_flagged <- \(q3) abs(q3$q3_dev) > .2 & q3$n >= min_q3_flag
+write_metric(unnest_fit("q3") |> filter(q3_flagged(pick(everything()))), "fit_q3_flagged")
 write_metric(unnest_fit("q3") |>
-               summarise(n_pairs = n(), n_flagged = sum(abs(q3_dev) > .2), mean_q3 = mean(q3),
+               summarise(n_pairs = n(), n_flagged = sum(q3_flagged(pick(everything()))), mean_q3 = mean(q3),
                          .by = c(task, subset, group)),
              "fit_q3")
 write_metric(unnest_fit("persons") |>
