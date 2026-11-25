@@ -463,7 +463,7 @@ cat(glue("
   together at least 200 times;
 - Same and Different gets one slope per class of items (the match blocks'
   first picks, later picks with no earlier non-match, and picks after a
-  non-match; the same and dimensions blocks), chosen from 114 partitions and
+  non-match; the same and dimensions blocks), chosen from 112 partitions and
   best in both halves of the children. This fits considerably better than Rasch or the 2PL, and unlike
   Rasch doesn't compress the Colombian datasets' variability. Its scale changes
   with this release;

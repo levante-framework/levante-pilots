@@ -492,12 +492,12 @@ dataset shares). Decisions of 2026-11-24:
 | Task | R0 | N1 by BIC | Margin | Decision |
 |---|---|---|---|---|
 | H&F | Rasch scalar | 2PL scalar (floors fixed at 0.5) | 7 | **Rasch scalar with estimated floors.** The rule is overridden: the margin is small, Rasch matches the H&F v2 study and keeps R0's unit |
-| SDS | Rasch scalar | 2PL scalar | 274 | **One slope per class of items** (decided 2026-11-25). The 5 classes (match first picks, later picks with no earlier non-match, picks after a non-match; same; dimensions) beat the 2PL by 94 BIC and Rasch by 367 on N1. They are the best of 114 partitions in each half of N1's children and on N0 (see below). Rasch and 2PL give the same reliability, age and retest, but Rasch puts the Colombian datasets' SD at 0.72–0.84 of Leipzig's, against 0.92–0.97 under the class model |
+| SDS | Rasch scalar | 2PL scalar | 274 | **One slope per class of items** (decided 2026-11-25). The 5 classes (match first picks, later picks with no earlier non-match, picks after a non-match; same; dimensions) beat the 2PL by 94 BIC and Rasch by 367 on N1. They are the best of 112 partitions in each half of N1's children and on N0 (see below). Rasch and 2PL give the same reliability, age and retest, but Rasch puts the Colombian datasets' SD at 0.72–0.84 of Leipzig's, against 0.92–0.97 under the class model |
 | ToM | 2PL scalar | Rasch scalar | 83 | **Rasch scalar**, as the rule picks |
 
 **SDS slope classes** (`03_summaries/calibration/sds_slopes.R`, 2026-11-25):
 - **The search:** every distinct partition of the match-block items defined
-  by a subset of seven features, 114 partitions on N1's shared items. The
+  by a subset of seven features, 112 partitions on N1's shared items. The
   features are first pick, an earlier non-match, an earlier repeat, any
   earlier error, set size, last pick, and two or more earlier matches. The
   same and dimensions blocks always have a slope each.
