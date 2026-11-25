@@ -103,10 +103,13 @@ last_runs <- c(D0 = "stage1a", D1 = "stage1b") |>
       pull(last) |> range() |> format("%Y-%m-%d") |> unique() |> paste(collapse = " to ")
   })
 
+# item types as fitted: Rasch, 2PL, and the 2PL with one slope per class of
+# items (Same and Different; levantemodels::sds_slope_classes())
+itemtype_labels <- c(rasch = "Rasch", `2pl` = "2PL", `2plclass` = "2PL with slopes by item class")
 selection <- read_metric("selection") |>
   distinct(calibration, task, model_set, itemtype, invariance) |>
   mutate(model = case_when(model_set == "by_language" ~ "Rasch, by language",
-                           TRUE ~ glue("{if_else(itemtype == 'rasch', 'Rasch', '2PL')}, {invariance}")))
+                           TRUE ~ glue("{itemtype_labels[itemtype]}, {invariance}")))
 released <- selection |> filter(calibration == "R0") |> select(task, released = model)
 latest <- last(calibration_levels)
 latest_stage <- names(calibrations)[calibrations == latest]
@@ -209,7 +212,8 @@ f3 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.3f", x))
 # the same, without Stories (ToM), whose model changes most
 no_tom <- \(df) df |> filter(task != task_labels[["tom"]])
 
-# A2: N1 with the D2 datasets added as groups (calibration/add_groups.R)
+# A2: a calibration (its base, e.g. N1L) with the D2 datasets added as groups
+# (calibration/add_groups.R)
 added_stage <- "stage2a_added"
 has_added <- file.exists(here("calibration", added_stage, "metrics", "added_groups_shift.csv"))
 read_added <- \(file) {
@@ -233,13 +237,15 @@ if (has_added) {
   d2_last <- read_rds(here("calibration", "stage2a", "01_fetched_data", "run_data.rds")) |>
     summarise(last = as.Date(max(time_started, na.rm = TRUE)), .by = redivis_source) |>
     pull(last) |> range() |> format("%Y-%m-%d") |> unique() |> paste(collapse = " to ")
+  # the calibration A2 was built on
+  a2_base <- unname(calibrations[read_yaml(here("calibration", added_stage, "manifest.yml"))$base_stage])
   added_groups <- read_added("added_groups.csv")
   added_shift <- read_added("metrics/added_groups_shift.csv")
   added_moved <- added_shift |> filter(added)
-  # A2 should score D0 and D1, and the D2 datasets it doesn't add, exactly as N1
-  added_vs_n1 <- read_added("metrics/change_scores.csv") |> filter(vs == "N1", dataset != "all")
+  # A2 should score D0 and D1, and the D2 datasets it doesn't add, exactly as its base
+  added_vs_n1 <- read_added("metrics/change_scores.csv") |> filter(vs == a2_base, dataset != "all")
   not_added_max <- max(abs(filter(added_shift, !added)$mean_shift))
-  # empirical reliability of the added datasets' D2 scores under N1 (pooled
+  # empirical reliability of the added datasets' D2 scores under the base (pooled
   # prior) and A2 (own prior)
   scores_dir <- here("calibration", added_stage, "02_scoring_outputs", "scores")
   added_rxx <- bind_rows(
@@ -254,7 +260,7 @@ if (has_added) {
     mutate(change = A2 - N1)
   # items whose observed accuracy in a dataset differs from what the model
   # expects from its runs' scores by more than .10 (|z| > 3, at least 30
-  # responses; item_dif.R): in the added datasets against N1's own
+  # responses; item_dif.R): in the added datasets against the four pilot datasets'
   item_dif <- read_added("metrics/item_dif.csv")
   dif_shares <- item_dif |>
     summarise(items = n(), off = mean(off), .by = c(task, dataset)) |>
@@ -280,7 +286,7 @@ adding the other sites' datasets to the new models without refitting them (A2).
 The calibrations are staged so that each comparison changes one thing: first the
 pipeline on the old data, then the data under the new pipeline. Every
 calibration's models then score both datasets, so model changes and data changes
-can be told apart. A2 then adds the other sites' datasets to N1 as new groups,
+can be told apart. A2 then adds the other sites' datasets to `r if (has_added) a2_base else "N1"` as new groups,
 without refitting it.
 
 **Data.** The same four pilot datasets at two points in time, and D2, which adds
@@ -299,7 +305,7 @@ the other sites:
 | **R0** | D0 | the released pipeline: production `levante_metadata_scoring:e97h:v2_4`, as used in the tasks paper |
 | **N0** | D0 | the new pipeline (levantemodels `r str_sub(manifests[["stage1a"]]$packages$levantemodels, 1, 7)`) |
 | **N1** | D1 | the new pipeline |
-| **A2** | N1, plus D2 | N1's models, with each D2 dataset of at least 100 runs added as a group: its latent mean and variance are estimated, with every item parameter and every N1 group fixed |
+| **A2** | `r if (has_added) a2_base else "N1"`, plus D2 | `r if (has_added) a2_base else "N1"`'s models, with each D2 dataset of at least 100 runs added as a group: its latent mean and variance are estimated, with every item parameter and every pilot dataset's distribution fixed |
 | **N1L** | N1 | N1's models carried onto R0's scale (no refit), with Hearts and Flowers' Rasch model; the release candidate (see "Scale linking") |
 
 **What the new pipeline changes** (the R0 vs N0 contrast):
@@ -405,24 +411,24 @@ highest <- added_moved |> slice_max(mean_shift, n = 1)
 narrowest <- added_moved |> slice_min(sd_ratio, n = 1)
 cell <- \(df) glue("{df$task}, {dataset_name(df$dataset)}")
 cat(glue("
-- **A2 adds the other sites to N1 without changing any of N1's scores.**
+- **A2 adds the other sites to {a2_base} without changing any of {a2_base}'s scores.**
   {nrow(added_groups)} task × dataset groups, from {n_distinct(added_groups$group)} datasets, have
-  at least 100 runs and are added. A2 scores D0 and D1 exactly as N1 (r ≥
+  at least 100 runs and are added. A2 scores D0 and D1 exactly as {a2_base} (r ≥
   {f3(min(added_vs_n1$r))}, mean change at most {signif(max(abs(added_vs_n1$mean_shift)), 2)} logits), and
-  the D2 datasets too small to add keep N1's pooled prior (mean change at most
+  the D2 datasets too small to add keep the pooled prior of the four pilot datasets (mean change at most
   {signif(not_added_max, 2)}).
 - **Under their own priors, the added datasets keep their rank order, but the
   lowest-scoring ones score lower and spread less.** Their scores correlate with
-  N1's pooled-prior scores at r ≥ {f2(min(added_moved$r))}. Mean changes range from
+  their pooled-prior scores at r ≥ {f2(min(added_moved$r))}. Mean changes range from
   {f2(lowest$mean_shift)} ({cell(lowest)}) to {f2(highest$mean_shift)} ({cell(highest)}), and the
-  spread of scores shrinks to as little as {f2(narrowest$sd_ratio)} of N1's ({cell(narrowest)})
+  spread of scores shrinks to as little as {f2(narrowest$sd_ratio)} of that ({cell(narrowest)})
   (@fig-added-scores). With less spread, their empirical reliability is the same
-  or lower than under N1, by up to {f2(-rxx_drop$change)} ({cell(rxx_drop)}, {f2(rxx_drop$N1)} →
+  or lower than under the pooled prior, by up to {f2(-rxx_drop$change)} ({cell(rxx_drop)}, {f2(rxx_drop$N1)} →
   {f2(rxx_drop$A2)}; @tbl-added-rxx).
 - **Some items behave differently in the added datasets, mostly in Math.** An item
   is off in a dataset when its observed accuracy differs from what the model
   expects from the runs' scores by more than .10 (|z| > 3). The share of items off
-  is more than {round(100 * dif_margin)} percentage points above the most among N1's four datasets in
+  is more than {round(100 * dif_margin)} percentage points above the most among the four pilot datasets in
   {paste(glue('{dif_worse$task}, {dataset_name(dif_worse$dataset)} ({fmt_pct(dif_worse$off)}, against at most {fmt_pct(dif_worse$n1_max)})'), collapse = '; ')}
   (@tbl-added-dif, @tbl-added-dif-items).
 
@@ -540,7 +546,7 @@ by more than a small fraction of its standard error.
 
 `r paste(unlinked$task, collapse = " and ")` are not linked: their model type
 differs from R0's (@tbl-selection), so their scales change with this release.
-Same and Different will be linked if it keeps R0's Rasch model.
+
 
 ```{r}
 #| label: tbl-linking
@@ -596,7 +602,7 @@ selection |>
 #| label: tbl-selection-bic
 #| tbl-cap: "BIC difference from the best multigroup model, on the items every dataset shares."
 read_metric("selection_bic") |>
-  mutate(model = glue("{if_else(itemtype == 'rasch', 'Rasch', '2PL')}, {invariance}")) |>
+  mutate(model = glue("{itemtype_labels[itemtype]}, {invariance}")) |>
   select(Calibration = calibration, Task = task, model, delta_bic) |>
   pivot_wider(names_from = model, values_from = delta_bic) |>
   mutate(across(where(is.numeric), round)) |>
@@ -1061,19 +1067,20 @@ item_shifts |>
 
 ## Adding the D2 datasets as groups (A2)
 
-A2 is N1 with the D2 datasets added as groups, without refitting
-(`calibration/add_groups.R`). In each of N1's scalar multigroup models, a D2
+A2 is `r if (has_added) a2_base else "N1"` with the D2 datasets added as groups, without refitting
+(`calibration/add_groups.R`). In each of its scalar multigroup models, a D2
 dataset with at least 100 runs gets its own latent mean and variance. These are
-estimated with every item parameter and every N1 group's distribution fixed.
-Smaller datasets are scored under the pooled prior of N1's four datasets, as
-under N1, so their scores don't change (last table). A2 assumes scalar
+estimated with every item parameter and every pilot dataset's distribution fixed.
+Smaller datasets, and the younger-sibling datasets, are scored under the pooled
+prior of the four pilot datasets, as before, so their scores don't change (last
+table). A2 assumes scalar
 invariance holds for the added datasets; the check is whether their items behave as the model expects from their scores
 (@tbl-added-dif).
 
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-added-groups
-#| tbl-cap: "Added groups: runs, model items answered, and latent mean and variance (SE) on N1's scale."
+#| tbl-cap: !expr glue("Added groups, with runs, model items answered, and latent mean and variance (SE) on {a2_base}'s scale.")
 added_groups |>
   transmute(Task = task, Dataset = dataset_name(group), Runs = n_runs, Items = n_items,
             Mean = glue("{f2(mean)} ({f2(mean_se)})"), Variance = glue("{f2(var)} ({f2(var_se)})")) |>
@@ -1084,7 +1091,7 @@ added_groups |>
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-added-shift
-#| tbl-cap: "Scores of the added datasets under A2 (own prior) against N1 (pooled prior): correlation, mean change (logits) and SD ratio."
+#| tbl-cap: !expr glue("Scores of the added datasets under A2 (own prior) against {a2_base} (pooled prior) - correlation, mean change (logits) and SD ratio.")
 read_added("metrics/added_groups_shift.csv") |>
   filter(added) |>
   transmute(Task = task, Dataset = dataset_name(dataset), Runs = n, r = f2(r),
@@ -1096,7 +1103,7 @@ read_added("metrics/added_groups_shift.csv") |>
 ```{r}
 #| eval: !expr has_added
 #| label: fig-added-scores
-#| fig-cap: "Scores of the added datasets' runs under N1, with the pooled prior of N1's four datasets, against A2, with each dataset's own estimated prior. The dashed line is equality; points below it score lower under their own prior."
+#| fig-cap: !expr glue("Scores of the added datasets' runs under {a2_base}, with the pooled prior of the four pilot datasets, against A2, with each dataset's own estimated prior. The dashed line is equality; points below it score lower under their own prior.")
 #| fig-width: 10
 #| fig-height: 6.5
 added_scores <- read_rds(file.path(scores_dir, "sample_scores.rds")) |>
@@ -1119,7 +1126,7 @@ ggplot(added_scores, aes(score_pooled, score, colour = dataset, shape = dataset)
   scale_shape_manual(values = set_names(c(16, 17, 15, 18)[seq_along(added_datasets)], added_datasets),
                      labels = dataset_name, name = NULL) +
   guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
-  labs(x = "N1 score (pooled prior)", y = "A2 score (own prior)") +
+  labs(x = glue("{a2_base} score (pooled prior)"), y = "A2 score (own prior)") +
   theme(aspect.ratio = 1, legend.position = "bottom",
         strip.text = element_text(face = "bold", size = 10))
 ```
@@ -1127,10 +1134,10 @@ ggplot(added_scores, aes(score_pooled, score, colour = dataset, shape = dataset)
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-added-rxx
-#| tbl-cap: "Empirical reliability of the added datasets' scores, var(θ) / (var(θ) + mean SE²), under N1 (pooled prior) and A2 (each dataset's own prior). N1's four datasets have the same reliability under both."
+#| tbl-cap: !expr glue("Empirical reliability of the added datasets' scores, var(θ) / (var(θ) + mean SE²), under {a2_base} (pooled prior) and A2 (each dataset's own prior). The four pilot datasets have the same reliability under both.")
 added_rxx |>
   transmute(Task = task, Dataset = dataset_name(dataset), Runs = n,
-            N1 = f2(N1), A2 = f2(A2), Change = f2(change)) |>
+            !!a2_base := f2(N1), A2 = f2(A2), Change = f2(change)) |>
   arrange(Task, Dataset) |>
   kable()
 ```
@@ -1166,13 +1173,13 @@ and an EAP score is pulled towards its dataset's mean. The same responses
 therefore score lower in a dataset whose mean is lower. Two alternatives avoid
 this:
 
-- **Pooled prior:** score every dataset, including N1's own four, under the
-  pooled distribution of N1's four datasets. This is what datasets that aren't
+- **Pooled prior:** score every dataset, including the four pilot datasets,
+  under the pooled distribution of the four pilot datasets. This is what datasets that aren't
   in the model already get.
 - **No prior (WLE):** weighted likelihood estimates use the responses alone.
   They are noisier, but finite even for a run with every item right or wrong.
 
-All three use A2's item parameters (N1's, on N1's scale). N1's four datasets
+All three use A2's item parameters (`r if (has_added) a2_base else "N1"`'s). The four pilot datasets
 are scored on D1, and the added datasets on D2.
 
 `r if (has_prior) glue("The two alternatives differ in what they give up. Without a prior, the gaps between datasets are almost the same as under each dataset's own prior (a median of {f2(median(gap_ratio$wle_ratio))} of their size; datasets more than 0.25 logits from Leipzig). So the own priors don't push the datasets apart; they reflect gaps the responses show. The pooled prior shrinks the gaps, to a median of {f2(median(gap_ratio$pooled_ratio))} of their size, by pulling every dataset towards the pooled mean: it gives the same responses the same score, but understates how far apart the datasets are. WLE does both, but is noisier: its reliability is a median of {f2(median(rxx_by_method$wle_drop))} lower than under the own prior, and up to {f2(max(rxx_by_method$wle_drop))} lower ({wle_worst$task}, {dataset_name(wle_worst$dataset)}). The pooled prior's reliability is about the same as the own prior's. Rank order within a dataset barely changes under either (r ≥ {f2(min(filter(prior, method != method_labels[['own']])$r_own))} with the own-prior scores).") else ''`
@@ -1182,7 +1189,7 @@ are scored on D1, and the added datasets on D2.
 #| label: fig-prior-scores
 #| dev: "jpeg"
 #| dev.args: !expr list(quality = 85)
-#| fig-cap: "Each run's score under the pooled prior of N1's four datasets (top) and without a prior (WLE, bottom), against its score under its own dataset's prior, for N1's four datasets (D1) and the added datasets (D2). The dashed line is equality: under the pooled prior, datasets with a low mean move up and datasets with a high mean move down."
+#| fig-cap: "Each run's score under the pooled prior of the four pilot datasets (top) and without a prior (WLE, bottom), against its score under its own dataset's prior, for the four pilot datasets (D1) and the added datasets (D2). The dashed line is equality: under the pooled prior, datasets with a low mean move up and datasets with a high mean move down."
 #| fig-width: 12
 #| fig-height: 6.5
 prior_pairs <- prior_scores |>
@@ -1239,17 +1246,17 @@ prior |>
 #| eval: !expr has_added
 ```
 
-`r if (has_added) glue("Check: on D0 and D1, A2 and N1 scores correlate at least {f2(min(added_vs_n1$r))}, with mean changes of at most {signif(max(abs(added_vs_n1$mean_shift)), 2)} logits.") else "A2 has not been run yet."`
+`r if (has_added) glue("Check: on D0 and D1, A2 and {a2_base} scores correlate at least {f2(min(added_vs_n1$r))}, with mean changes of at most {signif(max(abs(added_vs_n1$mean_shift)), 2)} logits.") else "A2 has not been run yet."`
 
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-added-dif
-#| tbl-cap: "Items that behave differently: share of items whose observed accuracy in the dataset differs from what the model expects from its runs' scores by more than .10 (|z| > 3; items with at least 30 responses), in each added dataset under A2, against the most among N1's own four datasets on D1. Unlike infit's 0.7–1.3 rule, whose noise depends on the number of responses, this compares datasets of different sizes on the same footing."
+#| tbl-cap: "Items that behave differently: share of items whose observed accuracy in the dataset differs from what the model expects from its runs' scores by more than .10 (|z| > 3; items with at least 30 responses), in each added dataset under A2, against the most among the four pilot datasets on D1. Unlike infit's 0.7–1.3 rule, whose noise depends on the number of responses, this compares datasets of different sizes on the same footing."
 dif_shares |>
   filter(added) |>
   left_join(dif_n1, by = "task") |>
   transmute(Task = task, Dataset = dataset_name(dataset), Items = items,
-            `Items off` = fmt_pct(off), `N1 datasets, most` = fmt_pct(n1_max)) |>
+            `Items off` = fmt_pct(off), `Pilot datasets, most` = fmt_pct(n1_max)) |>
   arrange(Task, Dataset) |>
   kable()
 ```
@@ -1268,11 +1275,12 @@ item_dif |>
 ```{r}
 #| eval: !expr has_added
 #| label: tbl-not-added
-#| tbl-cap: "D2 datasets not added (fewer than 100 runs), scored under the pooled prior of N1's four datasets: mean change of their scores from N1 (should be 0)."
+#| tbl-cap: !expr glue("D2 datasets not added (fewer than 100 runs, or younger-sibling datasets), scored under the pooled prior of the four pilot datasets - mean change of their scores from {a2_base} (should be 0).")
 read_added("skipped_groups.csv") |>
   left_join(read_added("metrics/added_groups_shift.csv") |> select(task, dataset, mean_shift),
             by = c("task", "dataset")) |>
   transmute(Task = task, Dataset = dataset_name(dataset), `Runs with model items` = n_runs,
+            `Not added` = if_else(str_detect(reason, "exclude_groups"), "younger-sibling dataset", "fewer than 100 runs"),
             `Mean change` = f2(mean_shift)) |>
   arrange(Task, Dataset) |>
   kable()

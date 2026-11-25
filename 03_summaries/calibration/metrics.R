@@ -3,8 +3,9 @@
 # reads calibration/<stage>/ and writes tidy tables to calibration/<stage>/metrics/.
 # The calibration's selected models score every data sample (D0, D1), so each
 # psychometric table has one row set per condition calibration->data. Run the
-# calibrations in order (stage0, stage1a, stage1b, stage2a_added), since score
-# changes compare with the earlier calibrations' scores on the same data.
+# calibrations in order (stage0, stage1a, stage1b, stage1b_linked,
+# stage2a_added), since score changes compare with the earlier calibrations'
+# scores on the same data.
 
 suppressPackageStartupMessages({
   library(tidyverse)
@@ -16,12 +17,11 @@ source(here("calibration/stages.R"))
 
 stage <- commandArgs(trailingOnly = TRUE)[1]
 # calibration label of each stage directory; stage0_local is R0 with the tasks
-# paper's inputs, kept to check the metrics against the paper. A2 is N1 with
-# D2's datasets added as groups (calibration/add_groups.R); N1L is N1 on R0's
-# scale (calibration/link_scale.R)
-calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a_added = "A2",
-                  stage1b_linked = "N1L", stage1b_linked_sds_rasch = "N1L, SDS Rasch",
-                  stage2a = "N2", stage2b = "N3")
+# paper's inputs, kept to check the metrics against the paper. N1L is N1 on R0's
+# scale (calibration/link_scale.R), and A2 is N1L with D2's datasets added as
+# groups (calibration/add_groups.R)
+calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage1b_linked = "N1L",
+                  stage2a_added = "A2", stage2a = "N2", stage2b = "N3")
 stopifnot("usage: metrics.R <stage>" = stage %in% c("stage0_local", names(calibrations)))
 stage_exists <- \(s) dir.exists(here("calibration", s, "02_scoring_outputs"))
 # data samples, each the scoring-ready data of the stage fit on it (new pipeline)
@@ -247,9 +247,14 @@ item_coverage <- \(mods, sample_stage) {
     list_rbind()
 }
 
-# the data a calibration was fit on (R0's is the paper's inputs; a stage that
-# adds groups has its base calibration's item parameters)
-fit_stage <- \(s) if (s == "stage0") "stage0_local" else stages[[s]]$base_stage %||% s
+# the data a calibration was fit on (R0's is the paper's inputs; a stage built
+# on another, by linking or adding groups, has its base's item parameters,
+# following the chain, e.g. A2 -> N1L -> N1)
+fit_stage <- \(s) {
+  if (s == "stage0") return("stage0_local")
+  base <- stages[[s]]$base_stage
+  if (is.null(base)) s else fit_stage(base)
+}
 
 # why an item in the scored data has no parameters: whether it was in the
 # calibration's fit data at all, and whether its responses varied there (items

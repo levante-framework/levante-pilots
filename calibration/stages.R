@@ -60,27 +60,22 @@ stages <- list(
                  local_exclusions = local_exclusions),
   stage2b = list(dataset_spec = c(pilots_current, sites_2a, young_2b), exclusions_version = "v4_3",
                  local_exclusions = local_exclusions),
-  # N1's selected scalar models with stage 2a's datasets added as groups (no
-  # refit), built by calibration/add_groups.R from base_stage's models and
-  # data_stage's scoring-ready trials; needs add_groups_multigroup()
-  # (levantemodels #42)
-  stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
-                       packages = c(levantemodels = "d22e55128eb66932487ffb921d51c85a56de61a0")),
-  # N1L: N1's selected models, with H&F's Rasch model (decided 2026-11-24),
-  # carried onto R0's scale with linking.R's constants (no refit), built by
-  # calibration/link_scale.R
-  stage1b_linked = list(base_stage = "stage1b", link_to = "stage0",
-                        selection_overrides = list(list(task = "hf", itemtype = "rasch"))),
-  # N1L with SDS's Rasch model too, to compare SDS's candidate models (review
-  # of 2026-11-25)
-  stage1b_linked_sds_rasch = list(base_stage = "stage1b", link_to = "stage0",
-                                  selection_overrides = list(list(task = "hf", itemtype = "rasch"),
-                                                             list(task = "sds", itemtype = "rasch")))
+  # N1L: N1's selected models carried onto R0's scale with linking.R's
+  # constants (no refit), built by calibration/link_scale.R
+  stage1b_linked = list(base_stage = "stage1b", link_to = "stage0"),
+  # A2: N1L's selected scalar models with stage 2a's datasets added as groups
+  # (no refit), built by calibration/add_groups.R from base_stage's models and
+  # data_stage's scoring-ready trials (add_groups_multigroup(), levantemodels
+  # #42). Datasets matching exclude_groups stay on the pooled prior: the
+  # younger-sibling datasets, until a stage for younger children (decided
+  # 2026-11-24)
+  stage2a_added = list(base_stage = "stage1b_linked", data_stage = "stage2a", min_runs = 100,
+                       exclude_groups = "_intl_ys$")
 )
 
 # package versions every stage must run with (a stage's `packages` overrides them)
 expected_packages <- c(
-  levantemodels = "897e8b26c6cd5d753ce74685d9a436de4098a644",
+  levantemodels = "e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04",
   mirt = "b8d16ef137a9b61b2ef16133719b93cef8578715"
 )
 

@@ -34,9 +34,8 @@ item_pars <- \(coefs, models) {
     mutate(b = -d / a)
 }
 
-# the models compared: each calibration's selected models, with the decisions
-# of 2026-11-24 for N1 (H&F Rasch scalar with estimated floors), and both
-# candidate SDS models for N1, whose choice is open
+# the models compared: each calibration's selected models (since the refit of
+# 2026-11, the selection applies the review decisions, e.g. H&F Rasch).
 # R0's selection comes from production's scoring table, which has no Leipzig
 # swr row, though R0's registry has a de-DE swr model: R0's by-language tasks
 # take every language its registry has
@@ -51,11 +50,7 @@ models <- list(
                 distinct(task, model_set, itemtype, invariance) |>
                 inner_join(r0_languages, by = c("task", "model_set", "itemtype", "invariance"))),
   N0 = read_selection("N0"),
-  N1 = read_selection("N1") |>
-    mutate(itemtype = if_else(task == "hf", "rasch", itemtype)),
-  `N1, SDS Rasch` = read_selection("N1") |>
-    filter(task == "sds") |>
-    mutate(itemtype = "rasch")
+  N1 = read_selection("N1")
 )
 pars <- imap(models, \(m, label) {
   cal <- str_extract(label, "^[RN]\\d")
@@ -131,14 +126,11 @@ link_pair <- \(old_label, new_label) {
 linking <- bind_rows(
   link_pair("R0", "N0"),
   link_pair("R0", "N1"),
-  link_pair("R0", "N1, SDS Rasch"),
-  link_pair("N0", "N1"),
-  link_pair("N0", "N1, SDS Rasch")
+  link_pair("N0", "N1")
 )
 
 # check against the scores: for Rasch pairs scoring the same D1 runs, the mean
-# score change should be close to -B (H&F's N1 scores are from the 2PL model, so
-# H&F has no check)
+# score change should be close to -B
 score_shift <- \(old_cal, new_cal) {
   inner_join(scores[[old_cal]] |> filter(data == "D1"),
              scores[[new_cal]] |> filter(data == "D1"),
@@ -149,8 +141,7 @@ score_shift <- \(old_cal, new_cal) {
 }
 linking <- linking |>
   left_join(bind_rows(score_shift("R0", "N0"), score_shift("R0", "N1"), score_shift("N0", "N1")),
-            by = c("old", "new", "task")) |>
-  mutate(score_shift = if_else(task == "hf" & new == "N1", NA, score_shift))
+            by = c("old", "new", "task"))
 
 # what drives the shift: the reference group's (Leipzig's) runs in D0 and D1,
 # scored by the calibration fit on D0. Re-anchoring on the larger sample sets

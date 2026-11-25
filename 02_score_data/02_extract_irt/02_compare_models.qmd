@@ -150,8 +150,21 @@ mod_selection <- mods_overlap |>
   mutate(delta_bic = BIC - min(BIC)) |>
   ungroup()
 
+# models chosen in review over the BIC rule (CALIBRATION_PLAN.md, "Model
+# selection"); each must be among the fitted multigroup candidates
+selection_overrides <- tribble(
+  ~task, ~itemtype, ~invariance, ~override_reason,
+  "hf",  "rasch",   "scalar",    "Rasch with estimated floors for the v2 timed items, over the 2PL's 7-BIC lead: matches the H&F v2 study and R0's unit (decided 2026-11-24)"
+)
+stopifnot("an override isn't among the fitted candidates" =
+            nrow(semi_join(selection_overrides, mod_selection, by = c("task", "itemtype", "invariance"))) ==
+            nrow(selection_overrides))
+
 mods_best_multigroup <- mod_selection |>
   filter(delta_bic == 0, !(task %in% by_lang_tasks$task)) |>
+  filter(!task %in% selection_overrides$task) |>
+  bind_rows(mod_selection |>
+              inner_join(selection_overrides, by = c("task", "itemtype", "invariance"))) |>
   mutate(subset = "all_items")
 
 mods_best_lang <- mods_coded |>
@@ -169,7 +182,7 @@ production <- cached("scoring_table_v2_4", fetch_scoring_table(version = "v2_4")
   rename_with(\(x) paste0("v2_4_", x), -task)
 
 mods_best <- bind_rows(mods_best_multigroup, mods_best_lang) |>
-  select(task, model_set, subset, itemtype, nfact, invariance) |>
+  select(task, model_set, subset, itemtype, nfact, invariance, any_of("override_reason")) |>
   left_join(production, by = "task") |>
   mutate(differs_from_v2_4 = model_set != v2_4_model_set |
            itemtype != v2_4_itemtype | invariance != v2_4_invariance)

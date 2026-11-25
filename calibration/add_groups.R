@@ -6,8 +6,9 @@
 # data_stage that aren't in the model and have at least min_runs runs with
 # responses to its items are added with levantemodels::add_groups_multigroup():
 # their latent means and variances are estimated with every item parameter and
-# every existing group's mean and variance fixed. Smaller datasets are left out,
-# and are scored under the pooled prior of the model's groups.
+# every existing group's mean and variance fixed. Smaller datasets, and datasets
+# matching the stage's exclude_groups (a regular expression), are left out, and
+# are scored under the pooled prior of the model's groups.
 #
 # Writes, in calibration/<stage>/:
 # - 02_scoring_outputs/: base_stage's registry with the extended models in place
@@ -104,9 +105,13 @@ extend <- \(mod_rec, task, new_groups, path) {
   ext_rec
 }
 
+excluded <- \(dataset) {
+  if (is.null(settings$exclude_groups)) rep(FALSE, length(dataset)) else str_detect(dataset, settings$exclude_groups)
+}
 results <- selected |>
   mutate(candidates = map2(mod_rec, task, candidate_runs),
-         new_groups = map(candidates, \(c) c$dataset[!c$in_model & c$n_runs >= settings$min_runs]),
+         new_groups = map(candidates, \(c) c$dataset[!c$in_model & c$n_runs >= settings$min_runs &
+                                                     !excluded(c$dataset)]),
          ext_rec = pmap(list(mod_rec, task, new_groups, path), extend))
 
 # item parameters, with the extended models' in place of their base models'
@@ -131,8 +136,11 @@ write_csv(added, stage_path("added_groups.csv"))
 skipped <- results |>
   select(task, candidates) |>
   unnest(candidates) |>
-  filter(!in_model, n_runs < settings$min_runs) |>
-  transmute(task, dataset, n_runs, reason = glue::glue("fewer than {settings$min_runs} runs with model items")) |>
+  filter(!in_model, n_runs < settings$min_runs | excluded(dataset)) |>
+  transmute(task, dataset, n_runs,
+            reason = if_else(excluded(dataset),
+                             paste0("matches exclude_groups (", settings$exclude_groups %||% "", ")"),
+                             paste0("fewer than ", settings$min_runs, " runs with model items"))) |>
   arrange(task, dataset)
 write_csv(skipped, stage_path("skipped_groups.csv"))
 
@@ -145,6 +153,7 @@ update_manifest(
   base_stage = settings$base_stage,
   data_stage = settings$data_stage,
   min_runs = settings$min_runs,
+  exclude_groups = settings$exclude_groups,
   added_groups = nrow(added))
 
 message("added ", nrow(added), " task x dataset groups; wrote ", out_dir)

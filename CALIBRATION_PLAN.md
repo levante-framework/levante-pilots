@@ -701,14 +701,35 @@ Next:
    - archive the current stages (`calibration/archive_*`) and refit in place
      under the same names.
 
-   **Code changes before it:**
-   - merge levantemodels #48 (`2PLclass`, `sds_slope_classes()`; checked on
-     N1's data, where it reproduces the 5-class BIC, 41,736.5);
-   - an SDS-only `2PLclass` candidate in `01_fit_irt_modular.qmd`;
-   - the H&F override in `02_compare_models.qmd`;
-   - `2plclass` labels in the report;
-   - `linking.R` reading the refit's selection;
-   - an option in `add_groups.R` to leave out the `*_intl_ys` datasets. Move to a levantemodels pin
+   **Code changes before it (done 2026-11-25):**
+   - levantemodels #48 merged (`2PLclass`, `sds_slope_classes()`; on N1's
+     data it reproduces the 5-class BIC, 41,736.5). Pinned at e8e6561 in
+     `stages.R` and `renv.lock`; this pin also has #43 and #47;
+   - `01_fit_irt_modular.qmd` fits an SDS-only `2PLclass` candidate;
+   - `02_compare_models.qmd` applies review overrides (H&F Rasch), with each
+     override's reason kept in `mods_best.rds`;
+   - the report labels `2plclass`;
+   - `linking.R` reads the refit's selection;
+   - N1L (`stage1b_linked`) needs no overrides. The SDS-Rasch variant stage
+     is retired;
+   - A2 is built on N1L (`base_stage = "stage1b_linked"`), on the new pin.
+     `exclude_groups` leaves out the `*_intl_ys` datasets, and the report's
+     A2 text follows A2's base;
+   - `metrics.R` orders N1L before A2, and follows base stages to the fit
+     data.
+
+   **Run order:**
+   1. Archive `stage1a`, `stage1b`, `stage1b_linked`,
+      `stage1b_linked_sds_rasch`, `stage2a_added`, and `stage2a`'s scoring
+      prep.
+   2. For `stage1a` and then `stage1b`: fetch, scoring prep, fit, compare,
+      extract.
+   3. Scoring prep for `stage2a`, on the new pin.
+   4. `metrics.R` for `stage0`, `stage1a` and `stage1b`.
+   5. `linking.R`, then `link_scale.R` and `metrics.R` for `stage1b_linked`.
+   6. `add_groups.R` and `metrics.R` for `stage2a_added`.
+   7. `item_dif.R` and `prior_scoring.R`.
+   8. Render the report. Move to a levantemodels pin
    that includes #43, #47 and the slope-class constraints. Rerun the scoring
    prep and the fit, then relink with `linking.R` and `link_scale.R`. Redo A2
    on the relinked calibration, without the `*_intl_ys` datasets.

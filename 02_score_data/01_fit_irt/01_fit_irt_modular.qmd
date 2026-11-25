@@ -82,5 +82,16 @@ cluster |>
                                           group = dataset,
                                           registry_dir = regdir))
 
+# Same & Different also gets a 2PL with one slope per class of items
+# (levantemodels::sds_slope_classes(); CALIBRATION_PLAN.md, "Model selection").
+# Only for SDS: for other tasks every item would be its own class, i.e. the 2PL
+fit_task_models_multigroup(task_data = task_data_irt,
+                           models = tibble(nfact = 1, itemtype = "2PLclass", invariance = "scalar"),
+                           priors = priors,
+                           task = "sds",
+                           group = dataset,
+                           registry_dir = regdir,
+                           slope_classes = sds_slope_classes)
+
 update_manifest(fit_minutes = round(as.numeric(difftime(Sys.time(), fit_start, units = "mins"))))
 ```

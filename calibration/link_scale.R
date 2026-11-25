@@ -19,7 +19,7 @@
 #
 # Writes, in calibration/<stage>/:
 # - 02_scoring_outputs/: base_stage's registry with the linked models in place,
-#   and its model selection (with selection_overrides) and item parameters
+#   and its model selection and item parameters
 # - link_constants.csv: the constants applied
 # - unlinked.csv
 # - manifest.yml
@@ -47,16 +47,10 @@ model_file <- \(task, model_set, subset, itemtype, nfact, invariance) {
   file.path(regdir, task, model_set, subset, paste0(file, ".rds"))
 }
 
-# the selection, with the overrides decided in review (e.g. H&F Rasch)
 best <- read_rds(file.path(base_dir, "mods_best.rds"))
-for (o in settings$selection_overrides) {
-  best <- best |> mutate(itemtype = if_else(task == o$task, o$itemtype, itemtype))
-}
 write_rds(best, file.path(out_dir, "mods_best.rds"))
 
 link_label <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1")
-# (linking.csv's "N1, SDS Rasch" rows hold the constants of N1's alternative
-# SDS model; joining on item type picks the one the selection uses)
 constants <- read_csv(here("calibration", "stage1b", "metrics", "linking.csv"), show_col_types = FALSE) |>
   filter(old == link_label[[settings$link_to]],
          str_detect(new, paste0("^", link_label[[settings$base_stage]], "\\b")),
@@ -126,7 +120,6 @@ update_manifest(
     map(\(p) packageDescription(p)$RemoteSha %||% packageDescription(p)$Version),
   base_stage = settings$base_stage,
   link_to = settings$link_to,
-  selection_overrides = settings$selection_overrides,
   linked_models = nrow(linked))
 
 message("linked ", nrow(linked), " models to ", settings$link_to, "; ", nrow(unlinked), " left unlinked")

@@ -6240,8 +6240,8 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "levante-framework",
       "RemoteRepo": "levantemodels",
-      "RemoteRef": "897e8b26c6cd5d753ce74685d9a436de4098a644",
-      "RemoteSha": "897e8b26c6cd5d753ce74685d9a436de4098a644"
+      "RemoteRef": "e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04",
+      "RemoteSha": "e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04"
     },
     "lifecycle": {
       "Package": "lifecycle",
