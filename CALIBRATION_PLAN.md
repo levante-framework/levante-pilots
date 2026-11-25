@@ -694,7 +694,21 @@ Next:
      `stages.R`). In a refit, put it in `02_compare_models.qmd`.
 
    A refit is now needed, for the SDS slope classes and the story 13 and
-   `vocab_word_intersection` exclusions. Move to a levantemodels pin
+   `vocab_word_intersection` exclusions. **Set-up decided 2026-11-25:**
+   - keep D1's pinned raw versions, so the refit differs from N1 only in the
+     decided changes;
+   - refit both N0 and N1, keeping the staged design;
+   - archive the current stages (`calibration/archive_*`) and refit in place
+     under the same names.
+
+   **Code changes before it:**
+   - merge levantemodels #48 (`2PLclass`, `sds_slope_classes()`; checked on
+     N1's data, where it reproduces the 5-class BIC, 41,736.5);
+   - an SDS-only `2PLclass` candidate in `01_fit_irt_modular.qmd`;
+   - the H&F override in `02_compare_models.qmd`;
+   - `2plclass` labels in the report;
+   - `linking.R` reading the refit's selection;
+   - an option in `add_groups.R` to leave out the `*_intl_ys` datasets. Move to a levantemodels pin
    that includes #43, #47 and the slope-class constraints. Rerun the scoring
    prep and the fit, then relink with `linking.R` and `link_scale.R`. Redo A2
    on the relinked calibration, without the `*_intl_ys` datasets.
