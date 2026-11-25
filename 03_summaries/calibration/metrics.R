@@ -17,9 +17,10 @@ source(here("calibration/stages.R"))
 stage <- commandArgs(trailingOnly = TRUE)[1]
 # calibration label of each stage directory; stage0_local is R0 with the tasks
 # paper's inputs, kept to check the metrics against the paper. A2 is N1 with
-# D2's datasets added as groups (calibration/add_groups.R)
+# D2's datasets added as groups (calibration/add_groups.R); N1L is N1 on R0's
+# scale (calibration/link_scale.R)
 calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a_added = "A2",
-                  stage2a = "N2", stage2b = "N3")
+                  stage1b_linked = "N1L", stage2a = "N2", stage2b = "N3")
 stopifnot("usage: metrics.R <stage>" = stage %in% c("stage0_local", names(calibrations)))
 stage_exists <- \(s) dir.exists(here("calibration", s, "02_scoring_outputs"))
 # data samples, each the scoring-ready data of the stage fit on it (new pipeline)

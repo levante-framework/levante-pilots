@@ -1,0 +1,13 @@
+stage: stage1b_linked
+date: '2026-11-25'
+git_sha: 32aff467d6620d329a6b73419ba0daad0ba48230
+packages:
+  levantemodels: 897e8b26c6cd5d753ce74685d9a436de4098a644
+  levante: 7675b0fdab0b126f17b000c82a92a110487f4ff4
+  mirt: b8d16ef137a9b61b2ef16133719b93cef8578715
+base_stage: stage1b
+link_to: stage0
+selection_overrides:
+- task: hf
+  itemtype: rasch
+linked_models: 14

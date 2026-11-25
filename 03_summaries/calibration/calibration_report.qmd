@@ -1,5 +1,5 @@
 ---
-title: "Recalibration on the four pilot datasets"
+title: "Staged model recalibration"
 date: today
 format:
   html:
@@ -30,7 +30,8 @@ library(yaml)
 library(knitr)
 
 # calibration label of each stage directory (see CALIBRATION_PLAN.md, "Notation")
-calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage2a = "N2", stage2b = "N3")
+calibrations <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1", stage1b_linked = "N1L",
+                  stage2a = "N2", stage2b = "N3")
 stages <- names(calibrations) |>
   keep(\(s) dir.exists(here("calibration", s, "metrics")))
 calibration_levels <- unname(calibrations[stages])
@@ -108,6 +109,9 @@ selection <- read_metric("selection") |>
                            TRUE ~ glue("{if_else(itemtype == 'rasch', 'Rasch', '2PL')}, {invariance}")))
 released <- selection |> filter(calibration == "R0") |> select(task, released = model)
 latest <- last(calibration_levels)
+latest_stage <- names(calibrations)[calibrations == latest]
+# the stage whose data the latest calibration was fit on (N1L is N1 relinked)
+latest_fit_stage <- if (latest_stage == "stage1b_linked") "stage1b" else latest_stage
 changed <- selection |> filter(calibration == latest) |> left_join(released, by = "task") |>
   filter(model != released)
 # tasks whose item type changed: their scores are in a different unit
@@ -116,6 +120,25 @@ type_changed <- selection |> filter(calibration == latest) |>
   filter(itemtype != itemtype_released) |> pull(task)
 
 change_scores <- read_metric("change_scores")
+
+# scale linking (03_summaries/calibration/linking.R, calibration/link_scale.R):
+# N1L is N1 carried onto R0's scale
+linked_dir <- here("calibration", "stage1b_linked")
+read_linking <- \(path) read_csv(path, show_col_types = FALSE) |> label_rows()
+link_constants <- read_linking(file.path(linked_dir, "link_constants.csv"))
+unlinked <- read_linking(file.path(linked_dir, "unlinked.csv"))
+linking <- read_linking(here("calibration/stage1b/metrics/linking.csv"))
+link_anchor <- read_linking(here("calibration/stage1b/metrics/linking_anchor.csv")) |>
+  distinct(task, n_runs_D0, n_runs_D1, mean_age_D0, mean_age_D1, score_change)
+# R0 vs N0 differ only in the pipeline, on the same data: their constant
+# should be about 0
+pipeline_link <- linking |> filter(old == "R0", new == "N0", itemtype_old == itemtype_new)
+mg_links <- link_constants |> filter(model_set == "multigroup_dataset")
+# N1L's scores against N1's: exactly A * score + B for a linked multigroup task
+link_check <- change_scores |>
+  filter(calibration == "N1L", vs == "N1", dataset == "all") |>
+  inner_join(mg_links |> select(task, A, B), by = "task") |>
+  filter(task != task_labels[["hf"]], A == 1)
 release <- change_scores |> filter(calibration == latest, vs == "R0", data == "D1")
 release_pooled <- release |> filter(dataset == "all")
 same_type <- release_pooled |> filter(!as.character(task) %in% as.character(type_changed))
@@ -127,7 +150,8 @@ age <- read_metric("age")
 age_d1 <- age |> filter(data == "D1", dataset == "all") |>
   select(calibration, task, n, r, r_low, r_high)
 fit_models <- read_metric("fit_models")
-new_fits <- fit_models |> filter(calibration != "R0")
+# N1L's models are N1's, relinked
+new_fits <- fit_models |> filter(!calibration %in% c("R0", "N1L"))
 
 # how much a metric differs between calibrations scoring the same data, per
 # task x dataset, against how much it differs between D0 and D1 under the same
@@ -293,6 +317,7 @@ the other sites:
 | **N0** | D0 | the new pipeline (levantemodels `r str_sub(manifests[["stage1a"]]$packages$levantemodels, 1, 7)`) |
 | **N1** | D1 | the new pipeline |
 | **A2** | N1, plus D2 | N1's models, with each D2 dataset of at least 100 runs added as a group: its latent mean and variance are estimated, with every item parameter and every N1 group fixed |
+| **N1L** | N1 | N1's models carried onto R0's scale (no refit), with Hearts and Flowers' Rasch model; the release candidate (see "Scale linking") |
 
 **What the new pipeline changes** (the R0 vs N0 contrast):
 
@@ -322,13 +347,13 @@ timed trials with the v1 items, as production does.
 | Pipeline | R0→Dk vs N0→Dk | What does the new pipeline change? |
 | Data, through the models | N0→Dk vs N1→Dk | How do the models change with the new data? |
 | Data, through the sample | X→D0 vs X→D1 | How does the new data change the metrics under the same models? |
-| Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+| Release | R0→D1 vs `r latest`→D1 | What would releasing `r latest` change? |
 | Added groups | N1→D2 vs A2→D2 | What does scoring the other sites under their own priors change? N1 scores them under the pooled prior of its four datasets. |
 
 ## Findings
 
 - **Reliability, age correlation and retest barely depend on the calibration,
-  except for Stories.** Across R0, N0 and N1 scoring the same data, a dataset's
+  except for Stories.** Across `r glue_collapse(calibration_levels, ", ", last = " and ")` scoring the same data, a dataset's
   reliability differs by a median of `r f3(median(rxx_spread$models$spread))`,
   and by at most `r f2(max(no_tom(rxx_spread$models)$spread))` outside Stories.
   Its age correlation differs by a median of `r f3(median(age_spread$models$spread))`
@@ -351,8 +376,15 @@ timed trials with the v1 items, as production does.
   `r f2(shift_range[1])` to `r f2(shift_range[2])` logits** (pooled; largest:
   `r same_type$task[which.max(abs(same_type$mean_shift))]`), with the spread of
   scores nearly unchanged (SD ratio `r f2(min(same_type$sd_ratio))`–`r f2(max(same_type$sd_ratio))`).
-  This is the scale's origin moving, since the scale is anchored on Leipzig and
-  Leipzig's sample has grown.
+  These shifts are small because `r latest` is linked to R0's scale.
+- **Without linking, the new data would move the scale's origin, not the
+  children.** Each calibration fixes Leipzig's mean at 0, and D1 adds Leipzig's
+  later waves (median over tasks of the mean age of its runs
+  `r f2(median(link_anchor$mean_age_D0))` → `r f2(median(link_anchor$mean_age_D1))` years). N1's scale therefore sits
+  `r f2(min(mg_links$B))` to `r f2(max(mg_links$B))` logits below R0's on the
+  multigroup tasks (most: `r mg_links$task[which.max(mg_links$B)]`). The linking
+  constants are accurate: R0 and N0, which differ only in the pipeline, give
+  constants of at most `r f2(max(abs(pipeline_link$B)))` (@tbl-linking).
 - **`r nrow(changed)` tasks change model type, and with it the unit of their
   scale:**
   `r paste(glue("{changed$task} ({changed$released} → {changed$model}; {f2(other_type$sd_ratio[match(changed$task, other_type$task)])} of R0's spread)"), collapse = "; ")`
@@ -414,15 +446,21 @@ cat(glue("
 "))
 ```
 
-**Status.** Preliminary. Before release, `r if (has_added) "four" else "three"` decisions are open:
+**Status.** Preliminary. Decided in review (2026-11-24 and 25):
 
-- the model-type changes above. If Hearts and Flowers moves to 2PL, its timed
-  v2 items keep the 0.5 guessing floor, since floors are estimated only in
-  Rasch models;
-- whether to re-anchor on Leipzig or link each calibration to the previous
-  scale;
-- the local-dependence (Q3) flag rule`r if (has_added) ";" else "."`
-`r if (has_added) glue("- whether to score the other sites with A2, given the item misfit in {paste(unique(misfit_worse$task), collapse = ' and ')}, or wait for a refit that includes them (N2).") else ""`
+- Hearts and Flowers keeps the Rasch model with estimated floors, overriding
+  the BIC rule (2PL won by 7). Stories moves to Rasch, as the rule picks;
+- each calibration is linked to the previous scale instead of re-anchored on
+  Leipzig (`r latest`);
+- residual correlations are flagged at |Q3 − mean Q3| > .2 for pairs given
+  together at least 200 times. The tables below still use the earlier rule
+  (50).
+
+Before release, `r if (has_added) "two decisions are" else "one decision is"` open:
+
+- Same and Different's model (2PL by BIC, against Rasch in R0 and in the Same
+  and Different study). It stays unlinked until then`r if (has_added) ";" else "."`
+`r if (has_added) glue("- whether to score the other sites with A2, given the item misfit in {paste(unique(misfit_worse$task), collapse = ' and ')}, or wait for a refit that includes them (N2). A2 is built on N1 and will be redone on {latest}.") else ""`
 
 Refitting with the other sites (N2, N3) is on hold until the four-dataset models
 are settled. A2 adds them without refitting.
@@ -464,6 +502,64 @@ change_scores |>
   kable()
 ```
 :::
+
+## Scale linking
+
+Every calibration fixes a reference group's mean at 0: Leipzig's runs in the
+multigroup models, and each language's sample in the by-language models. The
+origin therefore moves whenever the reference sample changes. D1 adds Leipzig's
+later waves, so Leipzig's runs are older and score higher on the old scale
+(@tbl-link-anchor). Re-anchoring that sample at 0 would lower every child's
+score, by up to `r f2(max(mg_links$B))` logits
+(`r mg_links$task[which.max(mg_links$B)]`), with no change in the children.
+
+`r latest` is N1 carried onto R0's scale, θ~R0~ = A·θ~N1~ + B, without a refit.
+The constants come from the items both calibrations share (Stocking–Lord,
+weighted by R0's scores on D1). A = 1 when both models are Rasch, since their
+unit is set by the slope. An item whose difficulty still differs by more than
+0.5 logits after linking is treated as drifting, and the constants are refit
+without it. The linked models give the same likelihood as N1, and their scores
+are A·θ + B up to the numerical error of scoring on a fixed grid of θ values:
+for the multigroup Rasch tasks, the mean change from N1 equals B to within
+`r signif(max(abs(link_check$mean_shift - link_check$B)), 1)`, and no run is off
+by more than a small fraction of its standard error.
+
+`r paste(unlinked$task, collapse = " and ")` are not linked: their model type
+differs from R0's (@tbl-selection), so their scales change with this release.
+Same and Different will be linked if it keeps R0's Rasch model.
+
+```{r}
+#| label: tbl-linking
+#| tbl-cap: !expr glue("Linking constants that put N1 on R0's scale (applied in {latest}), with the shared items and the drifting ones left out. R0 vs N0 differ only in the pipeline, on the same data, so their constants show the method's error. The mean/mean constant (Rasch only) is the plain mean difference in difficulty over all shared items.")
+link_rows <- \(o, n) linking |>
+  filter(old == o, new == n, itemtype_old == itemtype_new) |>
+  select(task, subset, n_items, n_drift, A, B, B_mean)
+link_rows("R0", "N1") |>
+  left_join(link_rows("R0", "N0") |> select(task, subset, B_pipeline = B), by = c("task", "subset")) |>
+  transmute(Task = task, Model = if_else(subset == "all_items", "all datasets", subset),
+            `Shared items` = n_items, Drifting = n_drift, A = f2(A), B = f2(B),
+            `B, mean/mean` = if_else(is.na(B_mean), "–", f2(B_mean)),
+            `B, R0 vs N0` = f2(B_pipeline)) |>
+  arrange(Task, Model) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-link-anchor
+#| tbl-cap: "Leipzig's runs in D0 and D1, scored with N0 (fit on D0): runs, mean age and mean score. Re-anchoring on D1 sets Leipzig's mean to 0, moving the origin by about the change in its mean score."
+link_anchor |>
+  transmute(Task = task, Runs = glue("{n_runs_D0} → {n_runs_D1}"),
+            `Mean age` = glue("{f2(mean_age_D0)} → {f2(mean_age_D1)}"),
+            `Mean score change, D1 − D0` = f2(score_change)) |>
+  arrange(Task) |>
+  kable()
+```
+
+The constants are least certain where many shared items drift, i.e. move
+against each other and not only together: Math, ROAR-Word (en-US and de-DE)
+and Vocabulary (de-DE). There, the screened and mean/mean constants differ by
+up to `r f2(max(abs(link_rows("R0", "N1")$B - link_rows("R0", "N1")$B_mean), na.rm = TRUE))`. German ROAR-Word is linked to R0's de-DE model, which
+production's scoring table never assigned.
 
 ## Selected models
 
@@ -647,11 +743,11 @@ pair can move a retest r noticeably, which is why Spearman ρ is reported
 alongside r.
 :::
 
-### The tasks paper's figures under R0 and N1
+### The tasks paper's figures under R0 and `r latest`
 
 The paper's age-trend and retest figures, drawn from R0's scores on the paper's
-inputs (as published) and from N1's scores on D1 (what the paper would show if it
-moved to N1). Both follow the paper's data steps and styling
+inputs (as published) and from `r latest`'s scores on D1 (what the paper would show
+if it moved to `r latest`). Both follow the paper's data steps and styling
 (`_paper_figures.R`), with one exception. For retest, a child's first two runs
 must be less than 8 months apart. The paper requires every gap between a child's
 runs to be under 8 months; on its data the two rules agree, but on D1 the paper's
@@ -684,9 +780,9 @@ r0_paper_scores <- read_rds(here("calibration/stage0_local/02_scoring_outputs/sc
   select(item_task, run_id, score)
 paper_r0 <- paper_scores(read_rds(here("calibration/stage0_local/01_fetched_data/runs_filtered_trials.rds")),
                          r0_paper_scores)
-# N1: its scores on D1
+# the latest calibration: its scores on D1
 paper_n1 <- paper_scores(read_rds(here("calibration/stage1b/01_fetched_data/runs_filtered_trials.rds")),
-                         read_rds(here("calibration/stage1b/02_scoring_outputs/scores/sample_scores.rds")) |>
+                         read_rds(here("calibration", latest_stage, "02_scoring_outputs/scores/sample_scores.rds")) |>
                            filter(data == "D1") |> select(item_task = task, run_id, score))
 retest_r0 <- paper_retest_data(paper_r0)
 retest_n1 <- paper_retest_data(paper_n1)
@@ -707,7 +803,7 @@ trt_range <- \(rt) f2(range(rt$trt$test_retest_r))
 paper_age_figure(paper_r0)
 ```
 
-## N1 on D1
+## `r latest` on D1
 
 ```{r}
 #| label: fig-paper-age-n1
@@ -733,7 +829,7 @@ paper_age_figure(paper_n1)
 paper_retest_figure(retest_r0)
 ```
 
-## N1 on D1
+## `r latest` on D1
 
 ```{r}
 #| label: fig-paper-retest-n1
@@ -745,7 +841,7 @@ paper_retest_figure(retest_r0)
 paper_retest_figure(retest_n1)
 ```
 
-## N1 on D1, second and third runs
+## `r latest` on D1, second and third runs
 
 ```{r}
 #| label: fig-paper-retest-later-n1
@@ -850,10 +946,9 @@ items_missing |>
 ```{r}
 #| label: tbl-worst-infit
 #| tbl-cap: !expr glue("The 10 item × dataset cells with the highest infit under {latest} (noisier than the model predicts, e.g. from unexpected errors or a flawed key) and the 10 with the lowest (more predictable, e.g. an item that discriminates more than the shared slope). Rasch models; each presentation of an item is its own model column. Cells with fewer than {min_fit_responses} responses are left out, as are cells where every response was correct or every one wrong, whose infit goes to 0 without saying anything about fit.")
-latest_stage <- names(calibrations)[calibrations == latest]
 # responses and accuracy per item presentation (numbered as in the models) and
 # dataset, and per language for by-language models
-latest_trials <- read_rds(here("calibration", latest_stage, "01_fetched_data", "task_data_nested.rds")) |>
+latest_trials <- read_rds(here("calibration", latest_fit_stage, "01_fetched_data", "task_data_nested.rds")) |>
   unnest(data) |>
   mutate(item_uid = as.character(item_uid)) |>
   levantemodels::dedupe_items() |>
@@ -1188,6 +1283,11 @@ read_metric("item_health") |>
 :::
 
 ## Revision history
+
+- **2026-11-25 (scale linking).** Added N1L, N1 carried onto R0's scale with
+  Hearts and Flowers' Rasch model, as the release candidate. It replaces N1 in
+  the release comparison and the paper figures. New section on scale linking.
+  The status lists the decisions of 2026-11-24 and 25.
 
 - **2026-11-19 (added groups).** New section on A2, N1 with the D2 datasets
   added as groups without refitting, with a plot of the added datasets' scores

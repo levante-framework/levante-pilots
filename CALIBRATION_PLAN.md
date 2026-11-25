@@ -33,6 +33,8 @@ models should be settled on them before other sites are added. Adding sites
   calibration is released it becomes R1, and R0 keeps its name.
 - **A2:** N1 with the D2 datasets added as groups, without refitting (see
   "Adding groups").
+- **N1L:** N1 carried onto R0's scale, with H&F's Rasch model (see "Scale
+  linking"). This is the release candidate.
 
 **Conditions** are written `calibration→data`: the data being scored with a
 calibration's models. The scored data are always processed with the new
@@ -44,7 +46,7 @@ check that the metrics reproduce the paper.
 | Code | R0→D0 vs N0→D0 | What do the processing and modeling changes do? |
 | New data | N0→D1 vs N1→D1 (or N0→D0 vs N1→D0) | How do the models change with the new data? |
 | Sample | N1→D0 vs N1→D1 | How does the new data change the metrics under the same models? |
-| Release | R0→D1 vs N1→D1 | What would releasing N1 change? |
+| Release | R0→D1 vs N1L→D1 | What would releasing N1L change? |
 | Added groups | N1→D2 vs A2→D2 | What does scoring the D2 datasets under their own priors change? |
 
 Where each one lives, in `calibration/`:
@@ -57,6 +59,7 @@ Where each one lives, in `calibration/`:
 | `stage1b/` | N1 |
 | `stage2a/`, `stage2b/` | data for N2 and N3 (fetched, not fit) |
 | `stage2a_added/` | A2 (`add_groups.R`, no refit) |
+| `stage1b_linked/` | N1L (`link_scale.R`, no refit) |
 
 ## The new pipeline
 
@@ -336,6 +339,53 @@ of the four pilots don't change.
     below-chance screen should run on the D2 data first, as for any new
     dataset.
 
+## Scale linking
+
+**Decision (2026-11-25): link each new calibration to the previous scale,
+instead of re-anchoring on Leipzig.**
+
+- **Why:** every calibration fixes its reference group's mean at 0: Leipzig's
+  runs for multigroup models, and each language's sample for by-language
+  models. D1 adds Leipzig's later waves, so its runs are older (mean age 9.1
+  → 9.6 years), and re-anchoring that sample at 0 moves every score down. N1's
+  scale sits 0.06–0.49 logits below R0's on the multigroup tasks (most for
+  H&F). Without linking, each release would show this as a spurious decline.
+- **Method** (`03_summaries/calibration/linking.R`):
+  - constants for θ_old = A·θ_new + B, by Stocking–Lord on the items both
+    calibrations share, weighted by the old calibration's D1 scores;
+  - A = 1 when both models are Rasch, whose unit is set by the slope;
+  - an item whose difficulty, carried onto the old scale, still differs by
+    more than 0.5 logits is left out, and the constants are refit, one item
+    at a time.
+
+  Plain mean/mean and median constants are kept as checks.
+- **Checks:**
+  - R0 vs N0 (same data, only the pipeline differs) gives |B| ≤ .07 for every
+    task;
+  - the score changes on D1 have the sign and roughly the size −B predicts;
+  - the methods agree within about .08. They differ most where many items
+    drift: math (67 of 362), swr en-US (109 of 521) and de-DE (127 of 390),
+    and vocab de-DE.
+- **N1L** (`calibration/link_scale.R`, stage `stage1b_linked`):
+  - N1's selected models, with H&F's Rasch model, carried onto R0's scale:
+    a / A, d − a·B / A, group means A·μ + B and variances A²·σ²;
+  - same likelihood as N1. Scores are A·θ + B up to the scoring grid's
+    numerical error (residual SD ≤ .008 per task × dataset, against median
+    SEs of about .5; checked 2026-11-25). On D1, N1L's pooled means differ
+    from R0's by at most .04 logits on every linked task (H&F −.001);
+  - the constants are in `link_constants.csv`. The by-language tasks are
+    linked per language. German swr uses R0's de-DE registry model, which
+    production's scoring table never assigned.
+- **Not linked** (`unlinked.csv`):
+  - ToM, whose model type changes (2PL → Rasch). Half its shared items fail
+    the drift screen, and its scale breaks with this release;
+  - SDS, until its model is chosen. A Rasch SDS would link cleanly (B = .36,
+    2 of 33 items drifting).
+
+  The release note must say that these tasks' scales change.
+- **Later:** a fixed reference sample (e.g. each Leipzig child's first run)
+  would keep new waves from moving the origin at all. Consider it for N2.
+
 ## Model selection
 
 For each task, the candidates are `multigroup_dataset` × {Rasch, 2PL} ×
@@ -508,26 +558,29 @@ Done:
 - The pooled prior that leaves out added groups (#46) needs no further
   sign-off.
 
+**Decision of 2026-11-25:** link to the previous scale (see "Scale
+linking"). N1L is built. A2 should be redone on N1L, and SDS linked once its
+model is chosen.
+
 Next:
 7. Investigations:
    - SDS: which items drive the 2PL gain, and the psychometrics under Rasch
      and 2PL. Then decide its model;
    - `tom_story13_reality_known_false_belief` in Spanish: its fit under N1 in
      the Spanish datasets. Then decide whether to exclude it for es-CO;
-   - scale anchoring: compute N1→R0 linking constants on common items, and
-     check their size and stability. Then choose between re-anchoring on
-     Leipzig and linking to the previous scale;
    - A2: run the below-chance screen on the D2 data;
    - A2: find which Math items misfit in Berlin (MPIB) and Sheffield, and
      check the infit cutoffs (≥ 30 responses, 5 points above N1's worst).
      Then decide whether to score the other sites with A2.
 8. Apply the decisions:
-   - the H&F model override in the selection (`02_compare_models.qmd`);
-   - the Q3 rule in `metrics.R`.
+   - the Q3 rule in `metrics.R`;
+   - the H&F model override: done in N1L (`selection_overrides` in
+     `stages.R`). In a refit, put it in `02_compare_models.qmd`.
 
    If a refit is needed (e.g. for SDS, a story 13 exclusion or a change from
-   the D2 screen), move to a levantemodels pin that includes #43 and #47.
-   Redo A2 without the `*_intl_ys` datasets.
+   the D2 screen), move to a levantemodels pin that includes #43 and #47, and
+   relink it with `linking.R` and `link_scale.R`. Redo A2 on N1L, without the
+   `*_intl_ys` datasets.
 9. Then, if the 4-pilot models are settled: P8, the Cape Coast check, N2,
    N3.
 10. Render the report. Choose the calibration whose models go to production.

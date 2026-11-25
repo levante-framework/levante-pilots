@@ -1,0 +1,17 @@
+task,model_set,subset,itemtype,nfact,invariance
+hf,multigroup_dataset,all_items,rasch,f1,scalar
+math,multigroup_dataset,all_items,rasch,f1,scalar
+matrix,multigroup_dataset,all_items,rasch,f1,scalar
+mg,multigroup_dataset,all_items,rasch,f1,scalar
+mrot,multigroup_dataset,all_items,2pl,f1,scalar
+sds,multigroup_dataset,all_items,2pl,f1,scalar
+tom,multigroup_dataset,all_items,rasch,f1,scalar
+trog,multigroup_dataset,all_items,rasch,f1,scalar
+pa,by_language,en-US,rasch,f1,
+pa,by_language,es-CO,rasch,f1,
+swr,by_language,de-DE,rasch,f1,
+swr,by_language,en-US,rasch,f1,
+swr,by_language,es-CO,rasch,f1,
+vocab,by_language,de-DE,rasch,f1,
+vocab,by_language,en-US,rasch,f1,
+vocab,by_language,es-CO,rasch,f1,

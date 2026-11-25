@@ -65,7 +65,12 @@ stages <- list(
   # data_stage's scoring-ready trials; needs add_groups_multigroup()
   # (levantemodels #42)
   stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
-                       packages = c(levantemodels = "d22e55128eb66932487ffb921d51c85a56de61a0"))
+                       packages = c(levantemodels = "d22e55128eb66932487ffb921d51c85a56de61a0")),
+  # N1L: N1's selected models, with H&F's Rasch model (decided 2026-11-24),
+  # carried onto R0's scale with linking.R's constants (no refit), built by
+  # calibration/link_scale.R
+  stage1b_linked = list(base_stage = "stage1b", link_to = "stage0",
+                        selection_overrides = list(list(task = "hf", itemtype = "rasch")))
 )
 
 # package versions every stage must run with (a stage's `packages` overrides them)

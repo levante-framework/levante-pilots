@@ -1,0 +1,3 @@
+task,model_set,subset,itemtype,nfact,invariance,reason
+sds,multigroup_dataset,all_items,2pl,f1,scalar,R0 is rasch
+tom,multigroup_dataset,all_items,rasch,f1,scalar,R0 is 2pl
