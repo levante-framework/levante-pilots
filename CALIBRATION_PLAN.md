@@ -492,8 +492,37 @@ dataset shares). Decisions of 2026-11-24:
 | Task | R0 | N1 by BIC | Margin | Decision |
 |---|---|---|---|---|
 | H&F | Rasch scalar | 2PL scalar (floors fixed at 0.5) | 7 | **Rasch scalar with estimated floors.** The rule is overridden: the margin is small, Rasch matches the H&F v2 study and keeps R0's unit |
-| SDS | Rasch scalar | 2PL scalar | 274 | **One slope per class of items** (decided 2026-11-25; classes being checked). A 5-class model (match first picks, clean later picks, picks after a non-match; same; dimensions) beats the 2PL by 94 BIC and Rasch by 367 on N1, and wins on N0 too. Rasch and 2PL give the same reliability, age and retest, but Rasch puts the Colombian datasets' SD at 0.72–0.84 of Leipzig's, against 0.92–0.97 under the class model |
+| SDS | Rasch scalar | 2PL scalar | 274 | **One slope per class of items** (decided 2026-11-25). The 5 classes (match first picks, later picks with no earlier non-match, picks after a non-match; same; dimensions) beat the 2PL by 94 BIC and Rasch by 367 on N1. They are the best of 114 partitions in each half of N1's children and on N0 (see below). Rasch and 2PL give the same reliability, age and retest, but Rasch puts the Colombian datasets' SD at 0.72–0.84 of Leipzig's, against 0.92–0.97 under the class model |
 | ToM | 2PL scalar | Rasch scalar | 83 | **Rasch scalar**, as the rule picks |
+
+**SDS slope classes** (`03_summaries/calibration/sds_slopes.R`, 2026-11-25):
+- **The search:** every distinct partition of the match-block items defined
+  by a subset of seven features, 114 partitions on N1's shared items. The
+  features are first pick, an earlier non-match, an earlier repeat, any
+  earlier error, set size, last pick, and two or more earlier matches. The
+  same and dimensions blocks always have a slope each.
+- **Samples:** each partition is fit on N1's data, on each half of N1's
+  children, and on N0.
+- **The winner:** the 5-class partition (first pick; later pick with no
+  earlier non-match; pick after a non-match) is best in both halves and on N0.
+  The halves' rankings agree (Spearman .996). On N1's full data a 7-class
+  variant that also splits off two or more earlier matches is 3.7 BIC better,
+  but it ranks 2nd and 4th in the halves.
+- **Repeats:** counting earlier repeats as errors is worse (23 BIC on N1).
+  Picks after a repeat behave like clean picks, not like picks after a
+  non-match.
+- **Slopes** (N1; the halves within about 0.1):
+
+  | Class | Slope |
+  |---|---|
+  | match, first pick | 0.73 |
+  | match, later pick, no earlier non-match | 1.69 |
+  | match, pick after a non-match | 0.69 |
+  | same | 1.28 |
+  | dimensions | 0.95 |
+
+  The 5 classes capture 79–85% of the 2PL's gain over Rasch with 4 extra
+  parameters.
 
 Stories 13–18 (Leipzig's retest form) aren't among the shared items, so the
 invariance test never covers them, and the Stories study found them
@@ -648,9 +677,9 @@ Done:
   be redone on N1L.
 - SDS: use an intermediate model with one slope per class of items, since it
   fits considerably better than Rasch and the 2PL and represents the datasets'
-  variability better than Rasch. The classes are being checked
-  (`sds_slopes.R`). It needs slope-class constraints in levantemodels'
-  fitting, and SDS's scale breaks with this release, as ToM's does.
+  variability better than Rasch. The classes are settled (see "Model
+  selection"). It needs slope-class constraints in levantemodels' fitting,
+  and SDS's scale breaks with this release, as ToM's does.
 - Exclude story 13's false-belief item and `vocab_word_intersection` for
   es-CO and es-AR (see "Below-chance exclusions").
 - Score the added sites with A2, with Math's differential item functioning
@@ -660,7 +689,6 @@ Done:
 
 Next:
 7. Investigations:
-   - SDS: settle the slope classes.
 8. Apply the decisions:
    - the H&F model override: done in N1L (`selection_overrides` in
      `stages.R`). In a refit, put it in `02_compare_models.qmd`.
