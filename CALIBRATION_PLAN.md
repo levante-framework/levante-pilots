@@ -1,4 +1,4 @@
-# Recalibration plan (2026-11-10, updated 2026-11-12)
+# Recalibration plan (2026-11-10, updated 2026-11-24)
 
 This plan refits the LEVANTE IRT models with three kinds of change:
 - data collected since the last calibration;
@@ -351,13 +351,19 @@ For each task, the candidates are `multigroup_dataset` × {Rasch, 2PL} ×
 4. Flag every task where the winner differs from R0. Those go to human
    review before release; the rule does not override production on its own.
 
-**Before the memory and H&F changes, N1 differed from R0 on two tasks:**
-- SDS went to 2PL scalar (Rasch ΔBIC 274);
-- ToM went to Rasch scalar (2PL ΔBIC 83).
+**N1 differs from R0 on three tasks** (rerun of 2026-11-12, on the items every
+dataset shares). Decisions of 2026-11-24:
 
-H&F was close: 2PL scalar was 3 BIC behind Rasch. All three need rechecking
-after the rerun. H&F's selection now compares the Rasch model with estimated
-floors against a 2PL with fixed floors.
+| Task | R0 | N1 by BIC | Margin | Decision |
+|---|---|---|---|---|
+| H&F | Rasch scalar | 2PL scalar (floors fixed at 0.5) | 7 | **Rasch scalar with estimated floors.** The rule is overridden: the margin is small, Rasch matches the H&F v2 study and keeps R0's unit |
+| SDS | Rasch scalar | 2PL scalar | 274 | **Pending a closer look:** which items drive the 2PL gain (match vs gate items, the spread of slopes) and the psychometrics under each. N0 picks Rasch by 14, and the SDS study chose Rasch |
+| ToM | 2PL scalar | Rasch scalar | 83 | **Rasch scalar**, as the rule picks |
+
+Stories 13–18 (Leipzig's retest form) aren't among the shared items, so the
+invariance test never covers them, and the Stories study found them
+non-invariant across languages. Decided 2026-11-24: keep the single scalar
+model and state this as a caveat in the report and the release note.
 
 ## Metrics
 
@@ -419,9 +425,10 @@ from .48 to .64, so Spearman ρ is reported alongside r.
      non-positive).
    - **Q3 is skipped for by-language models,** since swr has hundreds of
      items and the computation grows with items squared.
-   - **The Q3 flag needs revisiting.** |Q3 − mean Q3| > .2 flags about 10%
-     of pairs, while sampling error alone is about .14 at 50
-     co-responses. Options: require ≥ 200 co-responses, or flag |Q3| > .3.
+   - **The Q3 flag:** |Q3 − mean Q3| > .2, for pairs with ≥ 200
+     co-responses (decided 2026-11-24). At 50 co-responses, sampling error
+     alone (about .14) made the flag catch about 10% of pairs. Not yet
+     changed in `metrics.R`.
 6. **Scale and score health:**
    - the reference group, and group means and variances;
    - shared items per task (items present in every group);
@@ -450,37 +457,28 @@ above. Sections:
 Plots use the tasks paper's settings (`levante-data-meta/plot_settings.R`,
 with Paul Tol's palette for sites, as in `ms.qmd`'s `settings` chunk).
 
-## Findings so far (before the memory and H&F changes)
+## Findings
 
-These need rechecking once N0 and N1 are rerun.
-- **N0 vs R0 on D0:** scores correlate ≥ .997 for every task but ToM
-  (r = .973, mean +0.13), whose uid and chance fixes change its items.
-- **R0→D1 vs N1→D1:** rank order barely changes (r ≥ .99 for most tasks;
-  ToM .957), but most means drop in every dataset:
-  - H&F −0.46 logits;
-  - mrot −0.24;
-  - mg −0.21;
-  - math −0.16.
+The current results are in the report
+(`03_summaries/calibration/calibration_report.qmd`), which computes them from
+the metrics. In brief (N1 vs R0, on D1, rerun of 2026-11-12):
+- rank order holds: scores correlate at r = .96–1.00, lowest for ToM;
+- for the tasks whose model type is unchanged, means shift −0.24 to +0.10
+  logits with the spread unchanged. This is the origin moving with Leipzig's
+  larger sample;
+- reliability, age correlation and retest barely depend on the calibration
+  (median difference .005 in reliability), except for ToM. The data matter
+  more than the models;
+- Leipzig's H&F v2 runs are much weaker than its v1 runs (reliability .73
+  against .92), under every calibration.
 
-  This is re-anchoring on a larger DE sample. For H&F it is probably also v2
-  data scored as v1, which the new H&F coding should change.
-- **Changes in sites' relative positions:**
-  - ToM: Bogotá +0.81, rural +0.56, DE −0.04;
-  - SDS: rural +0.64, Bogotá +0.21, DE −0.23. SDS's spread also shrinks to
-    0.72–0.77 of R0's in DE and Western.
-
-  These are the two tasks whose selected model changed.
-- **Most psychometric changes come from the data, not the models.** On the
-  same D1 runs, the calibrations give nearly identical reliability and age
-  correlations. ToM is the exception: its pooled age correlation rises from
-  .30 (R0→D1) to .38 (N1→D1).
-- **Ceilings grow in D1:** SDS DE 18%, ToM DE 16%, H&F Western 14%, mrot DE
-  12% of runs all correct.
-- **Data oddities:**
-  - a few trials carry another task's item uids (e.g. 76 vocab trials with
-    H&F items in D1);
-  - R0's scoring table assigns DE a pa de-DE model that the registry lacks
-    (harmless: DE has no pa data).
+Data notes:
+- **227 early Bogotá runs** (April–June 2024, no ages) are in v15_0 (D0) but
+  not in v21_0 (D1). Treated as a deliberate cleanup of the raw dataset
+  (decided 2026-11-24).
+- **A few trials carry another task's items or are duplicated across runs**
+  (e.g. 76 vocab trials with H&F items in D1). levantemodels #43 (merged
+  2026-11-19) drops them, but N0/N1 predate it (see below).
 
 ## Order of work
 
@@ -491,28 +489,70 @@ Done:
 3. Wrote `metrics.R` and passed the reproduction check.
 4. Added the memory exclusions and the H&F v2 form (#41, P9). Checked the
    levante-analysis fix register and added three below-chance exclusions.
+5. Reran N0 and N1 with these changes (2026-11-12), scored every calibration
+   on D0 and D1, and switched the metrics and report to the new labels.
+   Checked N1 against the H&F, Stories and SDS studies.
+6. Built A2 (levantemodels #42, #46; 2026-11-19) and added it to the report.
+
+**Decisions of 2026-11-24:**
+- H&F: Rasch scalar with estimated floors; ToM: Rasch scalar; SDS pending (see
+  "Model selection").
+- Stories 13–18: keep the single scalar model, with a caveat.
+- Q3 flag: |Q3 − mean Q3| > .2 with ≥ 200 co-responses.
+- **levantemodels fixes after 897e8b2** (#43 trial filter, #47 slider floor
+  0.15 instead of 0.067, which affects math): too small to refit for on their
+  own. Include them, with a new pin, in any refit made for another reason,
+  such as a model change or new data.
+- A2: leave the younger-sibling datasets (`*_intl_ys`) out of the added
+  groups. They stay on the pooled prior until the younger-children stage.
+- The pooled prior that leaves out added groups (#46) needs no further
+  sign-off.
 
 Next:
-5. Rerun N0 and N1 with the memory and H&F changes. Score every
-   calibration on D0 and D1, and switch the metrics and report to the new
-   labels.
-6. Review:
-   - the selection changes from R0 (SDS, ToM, H&F);
-   - scale anchoring: re-anchor on DE each time, or link each calibration
-     to the previous scale;
-   - the Q3 flag.
-7. Then, if the 4-pilot models are settled: P8, the Cape Coast check, N2,
+7. Investigations:
+   - SDS: which items drive the 2PL gain, and the psychometrics under Rasch
+     and 2PL. Then decide its model;
+   - `tom_story13_reality_known_false_belief` in Spanish: its fit under N1 in
+     the Spanish datasets. Then decide whether to exclude it for es-CO;
+   - scale anchoring: compute N1→R0 linking constants on common items, and
+     check their size and stability. Then choose between re-anchoring on
+     Leipzig and linking to the previous scale;
+   - A2: run the below-chance screen on the D2 data;
+   - A2: find which Math items misfit in Berlin (MPIB) and Sheffield, and
+     check the infit cutoffs (≥ 30 responses, 5 points above N1's worst).
+     Then decide whether to score the other sites with A2.
+8. Apply the decisions:
+   - the H&F model override in the selection (`02_compare_models.qmd`);
+   - the Q3 rule in `metrics.R`.
+
+   If a refit is needed (e.g. for SDS, a story 13 exclusion or a change from
+   the D2 screen), move to a levantemodels pin that includes #43 and #47.
+   Redo A2 without the `*_intl_ys` datasets.
+9. Then, if the 4-pilot models are settled: P8, the Cape Coast check, N2,
    N3.
-8. Render the report. Choose the calibration whose models go to production.
+10. Render the report. Choose the calibration whose models go to production.
 
 After this repo's work, follow the handoff's rollout:
-1. Release the registry and scoring table as v2_5 (R1).
-   The scoring table needs a Leipzig swr row: v2_4 has none, though its
-   registry has the de-DE model.
-2. Make production scoring attach `hf_form` (`score()` and
-   `process_dataset:zr0v`), with exclusions v4_3 plus the memory exclusions
-   and a pinned levantemodels.
-3. Reprocess.
+1. **Release the registry and scoring table as v2_5 (R1).**
+   - The scoring table needs a Leipzig swr row: v2_4 has none, though its
+     registry has the de-DE model.
+   - Upload order (levante-data-tools `scripts/registry/`):
+     `sanitize_registry.R`, `upload_registry.R` (delete the old files first),
+     then `update_registry_params.R` and `update_registry_group_params.R`.
+   - The public registry gets only sanitized records. Keep the full records,
+     and the fetched data, in a non-public Redivis dataset.
+   - If A2 is used, add the `registry_version` column to `scoring_models`.
+2. **Production processing:**
+   - make production scoring attach `hf_form` (`score()` and
+     `process_dataset:zr0v`);
+   - use exclusions v4_3 plus the local exclusions, after moving them to the
+     Airtable exclusions table;
+   - pin a levantemodels that includes #43, #45, #46 and #47.
+3. **Reprocess every site with `force_data_refresh.py`.** A registry change
+   doesn't trigger reprocessing on its own.
+4. **CAT parameters:** run `update_corpus_params.R`, deploy and promote the
+   corpus, and name `corpus` in the dev → prod sync. The CAT ignores
+   discrimination (core-tasks#449), so 2PL tasks are administered as Rasch.
 
 The report serves as the release note. The tasks paper stays on R0→D0 (the
 `stage0_local` snapshot) unless we decide to move it.
