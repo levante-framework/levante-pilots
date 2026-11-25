@@ -1,0 +1,16 @@
+task,model_set,subset,itemtype,nfact,invariance,n_items,n_drift,A,B
+hf,multigroup_dataset,all_items,rasch,f1,scalar,10,0,1,0.48557547073723545
+math,multigroup_dataset,all_items,rasch,f1,scalar,362,67,1,0.11811412620320462
+matrix,multigroup_dataset,all_items,rasch,f1,scalar,144,7,1,0.05891972984957053
+mg,multigroup_dataset,all_items,rasch,f1,scalar,22,0,1,0.17133665646063984
+mrot,multigroup_dataset,all_items,2pl,f1,scalar,23,7,1.049838250345305,0.26825284952640993
+sds,multigroup_dataset,all_items,rasch,f1,scalar,33,2,1,0.3572854121961865
+trog,multigroup_dataset,all_items,rasch,f1,scalar,97,2,1,0.1369969882577867
+pa,by_language,en-US,rasch,f1,,57,1,1,-0.20351485684349807
+pa,by_language,es-CO,rasch,f1,,53,0,1,-0.09138082034035531
+swr,by_language,de-DE,rasch,f1,,390,127,1,0.40045233597743374
+swr,by_language,en-US,rasch,f1,,521,109,1,0.13166081449699082
+swr,by_language,es-CO,rasch,f1,,467,38,1,0.1018356038039265
+vocab,by_language,de-DE,rasch,f1,,154,13,1,0.2021692199049057
+vocab,by_language,en-US,rasch,f1,,143,16,1,-0.04423858084621306
+vocab,by_language,es-CO,rasch,f1,,151,20,1,-0.14660625633410532

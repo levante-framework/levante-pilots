@@ -55,8 +55,11 @@ for (o in settings$selection_overrides) {
 write_rds(best, file.path(out_dir, "mods_best.rds"))
 
 link_label <- c(stage0 = "R0", stage1a = "N0", stage1b = "N1")
+# (linking.csv's "N1, SDS Rasch" rows hold the constants of N1's alternative
+# SDS model; joining on item type picks the one the selection uses)
 constants <- read_csv(here("calibration", "stage1b", "metrics", "linking.csv"), show_col_types = FALSE) |>
-  filter(old == link_label[[settings$link_to]], new == link_label[[settings$base_stage]],
+  filter(old == link_label[[settings$link_to]],
+         str_detect(new, paste0("^", link_label[[settings$base_stage]], "\\b")),
          itemtype_old == itemtype_new) |>
   select(task, subset, itemtype = itemtype_new, n_items, n_drift, A, B)
 

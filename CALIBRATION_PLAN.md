@@ -105,16 +105,34 @@ a below-chance screen of D1 against `levante-analysis/register/fixes.csv`
 | `vocab_word_cloak` | es-CO | .05 | 515 | .25 |
 | `math_fraction_28_39_712` | es-CO | 0 | 32 | .25 |
 | `math_fraction_13_23_1` | es-CO | .13 | 127 | .25 |
+| `tom_story13_reality_known_false_belief` | es-CO, es-AR | .24 | 1,374 | .5 |
 
-`math_fraction_28_39_712` was already excluded for de-DE. These rows are
-scoped to es-CO, where the evidence is; whether to extend them to es-AR (as
+`math_fraction_28_39_712` was already excluded for de-DE. The first three rows
+are scoped to es-CO, where the evidence is; whether to extend them to es-AR (as
 v4_3 does for its Spanish rows) is for the upstream table.
+
+**Story 13's false-belief item** (added 2026-11-25,
+`03_summaries/calibration/story13_check.R`):
+- A false-belief item that young children fail is below chance by design, so
+  the evidence is that older children fail it too.
+- In Spanish it stays below chance at every age: .22–.26 under 10, and .38 at
+  10+ (n = 76). Story 1's false-belief item rises past chance in Spanish by
+  8–10 (.58, then .67 at 10+), and story 13's is .89 at 10+ in de-DE.
+- Under N1 its Spanish accuracy is 0.31–0.34 below what children's scores
+  predict, and its infit is 1.24 in Bogotá and 1.10 in rural Colombia (0.64 in
+  Leipzig).
+
+So it points to a translation or key problem, and it is excluded for both
+Spanish locales. Two more go to the Stories study's translation check, not
+excluded:
+- story 7's false-belief item in Spanish: flat at about .4 at every age (.44
+  at 10+, n = 101);
+- story 13's in en-GB (Sheffield, D2): about .47, n ≈ 60, against .86–1.0 for
+  story 1.
 
 Other below-chance items stay in:
 - the es-CO swr words: in lexical decision this can be by design (register
   row 19);
-- `tom_story13_reality_known_false_belief` in Spanish: the Stories study holds
-  it pending a translation check;
 - `matrix_set1_md_mat78` in es-CO: only marginally below chance (.22, p = .01).
 
 The rest of the register's recalibration rows are covered by v4_3 and the
@@ -407,7 +425,7 @@ dataset shares). Decisions of 2026-11-24:
 | Task | R0 | N1 by BIC | Margin | Decision |
 |---|---|---|---|---|
 | H&F | Rasch scalar | 2PL scalar (floors fixed at 0.5) | 7 | **Rasch scalar with estimated floors.** The rule is overridden: the margin is small, Rasch matches the H&F v2 study and keeps R0's unit |
-| SDS | Rasch scalar | 2PL scalar | 274 | **Pending a closer look:** which items drive the 2PL gain (match vs gate items, the spread of slopes) and the psychometrics under each. N0 picks Rasch by 14, and the SDS study chose Rasch |
+| SDS | Rasch scalar | 2PL scalar | 274 | **One slope per class of items** (decided 2026-11-25; classes being checked). A 5-class model (match first picks, clean later picks, picks after a non-match; same; dimensions) beats the 2PL by 94 BIC and Rasch by 367 on N1, and wins on N0 too. Rasch and 2PL give the same reliability, age and retest, but Rasch puts the Colombian datasets' SD at 0.72–0.84 of Leipzig's, against 0.92–0.97 under the class model |
 | ToM | 2PL scalar | Rasch scalar | 83 | **Rasch scalar**, as the rule picks |
 
 Stories 13–18 (Leipzig's retest form) aren't among the shared items, so the
@@ -558,16 +576,20 @@ Done:
 - The pooled prior that leaves out added groups (#46) needs no further
   sign-off.
 
-**Decision of 2026-11-25:** link to the previous scale (see "Scale
-linking"). N1L is built. A2 should be redone on N1L, and SDS linked once its
-model is chosen.
+**Decisions of 2026-11-25:**
+- Link to the previous scale (see "Scale linking"). N1L is built. A2 should
+  be redone on N1L.
+- SDS: use an intermediate model with one slope per class of items, since it
+  fits considerably better than Rasch and the 2PL and represents the datasets'
+  variability better than Rasch. The classes are being checked
+  (`sds_slopes.R`). It needs slope-class constraints in levantemodels'
+  fitting, and SDS's scale breaks with this release, as ToM's does.
+- Exclude story 13's false-belief item for es-CO and es-AR (see "Below-chance
+  exclusions").
 
 Next:
 7. Investigations:
-   - SDS: which items drive the 2PL gain, and the psychometrics under Rasch
-     and 2PL. Then decide its model;
-   - `tom_story13_reality_known_false_belief` in Spanish: its fit under N1 in
-     the Spanish datasets. Then decide whether to exclude it for es-CO;
+   - SDS: settle the slope classes;
    - A2: run the below-chance screen on the D2 data;
    - A2: find which Math items misfit in Berlin (MPIB) and Sheffield, and
      check the infit cutoffs (≥ 30 responses, 5 points above N1's worst).
@@ -577,10 +599,11 @@ Next:
    - the H&F model override: done in N1L (`selection_overrides` in
      `stages.R`). In a refit, put it in `02_compare_models.qmd`.
 
-   If a refit is needed (e.g. for SDS, a story 13 exclusion or a change from
-   the D2 screen), move to a levantemodels pin that includes #43 and #47, and
-   relink it with `linking.R` and `link_scale.R`. Redo A2 on N1L, without the
-   `*_intl_ys` datasets.
+   A refit is now needed, for the SDS slope classes and the story 13
+   exclusion (and any change from the D2 screen). Move to a levantemodels pin
+   that includes #43, #47 and the slope-class constraints. Rerun the scoring
+   prep and the fit, then relink with `linking.R` and `link_scale.R`. Redo A2
+   on the relinked calibration, without the `*_intl_ys` datasets.
 9. Then, if the 4-pilot models are settled: P8, the Cape Coast check, N2,
    N3.
 10. Render the report. Choose the calibration whose models go to production.

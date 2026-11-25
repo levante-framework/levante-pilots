@@ -70,7 +70,12 @@ stages <- list(
   # carried onto R0's scale with linking.R's constants (no refit), built by
   # calibration/link_scale.R
   stage1b_linked = list(base_stage = "stage1b", link_to = "stage0",
-                        selection_overrides = list(list(task = "hf", itemtype = "rasch")))
+                        selection_overrides = list(list(task = "hf", itemtype = "rasch"))),
+  # N1L with SDS's Rasch model too, to compare SDS's candidate models (review
+  # of 2026-11-25)
+  stage1b_linked_sds_rasch = list(base_stage = "stage1b", link_to = "stage0",
+                                  selection_overrides = list(list(task = "hf", itemtype = "rasch"),
+                                                             list(task = "sds", itemtype = "rasch")))
 )
 
 # package versions every stage must run with (a stage's `packages` overrides them)
