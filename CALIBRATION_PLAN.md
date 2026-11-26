@@ -718,6 +718,19 @@ Next:
    - `metrics.R` orders N1L before A2, and follows base stages to the fit
      data.
 
+   **Done 2026-11-25.**
+   - **The fetch notebook was missing #43's filters:**
+     `01_fetch_task_data.qmd` rebuilds `process_trials()` by hand. Added
+     there; D0 loses 27 trials, D1 786 (363 wrong-task) and D2 1,046.
+   - **Selection:** SDS `2PLclass` on N1 (94 BIC ahead of the 2PL, 365 of
+     Rasch) and also on N0. ToM Rasch on N1, 2PL on N0. H&F Rasch by
+     override (the 2PL leads by 7.6).
+   - **N1L:** linked tasks' means are within .03 logits of R0 on D1. SDS
+     and ToM are unlinked.
+   - **A2:** 20 groups from 3 datasets. Math still differs in all three
+     (11–14% of items off), as does shape rotation at UTDT (polygon items).
+   - The earlier fits are in `calibration/archive_*_20261125`.
+
    **Run order:**
    1. Archive `stage1a`, `stage1b`, `stage1b_linked`,
       `stage1b_linked_sds_rasch`, `stage2a_added`, and `stage2a`'s scoring
