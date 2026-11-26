@@ -42,6 +42,10 @@ trial_data_processed <- trials_prelim |>
   levantemodels:::remove_practice_trials() |>
   levantemodels:::add_item_ids() |>
   levantemodels:::add_item_metadata() |>
+  # as in levantemodels::process_trials() since #43: drop trials logged under a
+  # run of another task, and copies of trials written to two open runs
+  levantemodels:::remove_mismatched_task_trials() |>
+  levantemodels:::remove_duplicate_run_trials() |>
   levantemodels:::add_trial_numbers() |>
   mutate(task_id = .data$task_id |> stringr::str_remove("-es|-de$")) |>
   arrange(.data$task_id, .data$user_id, .data$run_id, .data$trial_number) |>

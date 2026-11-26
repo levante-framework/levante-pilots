@@ -479,8 +479,10 @@ cat(glue("
 - the other sites are scored with A2, with Math's differential item
   functioning documented for them. The younger-sibling datasets are left out.
 
-This report shows the calibrations before these changes. A refit of N1 with
-them, relinked to R0's scale, comes next, and A2 will be redone on it.
+N0 and N1 are refit with these changes (2026-11-25), on levantemodels
+`r str_sub(manifests[["stage1b"]]$packages$levantemodels, 1, 7)`, which also drops
+trials logged under another task's run and copies of trials written to two
+open runs (levantemodels #43). N1L and A2 are rebuilt on the refit.
 
 Refitting with the other sites (N2, N3) is on hold until the four-dataset models
 are settled. A2 adds them without refitting.
@@ -1386,6 +1388,14 @@ read_metric("item_health") |>
 :::
 
 ## Revision history
+
+- **2026-11-25 (refit).** N0 and N1 refit with the decisions of 2026-11-24 and
+  25: Same and Different with one slope per class of items, Stories and
+  Hearts and Flowers Rasch, story 13's false-belief item and
+  `vocab_word_intersection` excluded in Spanish, and levantemodels #43 and #47
+  (wrong-task and duplicated trials dropped; slider guessing floor .15). N1L
+  relinked; A2 rebuilt on N1L without the younger-sibling datasets. The
+  earlier fits are archived in `calibration/archive_*_20261125`.
 
 - **2026-11-25 (scale linking).** Added N1L, N1 carried onto R0's scale with
   Hearts and Flowers' Rasch model, as the release candidate. It replaces N1 in

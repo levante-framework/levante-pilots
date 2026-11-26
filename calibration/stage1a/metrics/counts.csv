@@ -1,4 +1,7 @@
 task,dataset,step,runs,trials,items
+swr,pilot_uniandes_co_bogota,raw,905,110351,0
+pa,pilot_uniandes_co_bogota,raw,704,15681,0
+mg,pilot_uniandes_co_bogota,raw,563,12723,23
 math,pilot_uniandes_co_bogota,raw,1319,96896,173
 tom,pilot_uniandes_co_bogota,raw,257,15388,0
 sre,pilot_uniandes_co_bogota,raw,870,36875,0
@@ -8,21 +11,18 @@ vocab,pilot_uniandes_co_bogota,raw,408,27054,146
 mrot,pilot_uniandes_co_bogota,raw,560,28790,21
 hf,pilot_uniandes_co_bogota,raw,543,36393,4
 matrix,pilot_uniandes_co_bogota,raw,563,14067,79
-swr,pilot_uniandes_co_bogota,raw,905,110351,0
-pa,pilot_uniandes_co_bogota,raw,704,15681,0
-mg,pilot_uniandes_co_bogota,raw,563,12723,23
-vocab,pilot_uniandes_co_rural,raw,498,31155,293
-math,pilot_uniandes_co_rural,raw,817,53343,197
-mrot,pilot_uniandes_co_rural,raw,390,11437,46
-tom,pilot_uniandes_co_rural,raw,126,3242,1
-matrix,pilot_uniandes_co_rural,raw,409,14882,81
-trog,pilot_uniandes_co_rural,raw,405,19237,88
 sre,pilot_uniandes_co_rural,raw,645,27654,0
 swr,pilot_uniandes_co_rural,raw,681,82798,0
 pa,pilot_uniandes_co_rural,raw,773,18975,0
+mrot,pilot_uniandes_co_rural,raw,390,11437,46
+math,pilot_uniandes_co_rural,raw,817,53343,197
 mg,pilot_uniandes_co_rural,raw,376,9628,23
+matrix,pilot_uniandes_co_rural,raw,409,14882,81
+trog,pilot_uniandes_co_rural,raw,405,19237,88
+vocab,pilot_uniandes_co_rural,raw,498,31155,293
 sds,pilot_uniandes_co_rural,raw,24,1341,0
 hf,pilot_uniandes_co_rural,raw,282,19148,4
+tom,pilot_uniandes_co_rural,raw,126,3242,1
 math,pilot_mpieva_de_main,raw,584,50782,344
 mg,pilot_mpieva_de_main,raw,566,14383,16
 swr,pilot_mpieva_de_main,raw,201,23465,0
@@ -34,18 +34,18 @@ sds,pilot_mpieva_de_main,raw,615,40072,27
 mrot,pilot_mpieva_de_main,raw,578,26698,51
 hf,pilot_mpieva_de_main,raw,570,37836,4
 matrix,pilot_mpieva_de_main,raw,569,17911,159
-tom,pilot_western_ca_main,raw,245,8158,54
 math,pilot_western_ca_main,raw,403,25699,328
+trog,pilot_western_ca_main,raw,326,14480,85
 matrix,pilot_western_ca_main,raw,377,12617,81
 mrot,pilot_western_ca_main,raw,368,15013,63
 sds,pilot_western_ca_main,raw,377,21046,27
-trog,pilot_western_ca_main,raw,326,14480,85
+tom,pilot_western_ca_main,raw,245,8158,54
 vocab,pilot_western_ca_main,raw,343,18920,289
-mg,pilot_western_ca_main,raw,401,10574,22
-hf,pilot_western_ca_main,raw,387,25534,4
 pa,pilot_western_ca_main,raw,299,14696,0
 sre,pilot_western_ca_main,raw,167,9888,0
 swr,pilot_western_ca_main,raw,147,17255,0
+hf,pilot_western_ca_main,raw,387,25534,4
+mg,pilot_western_ca_main,raw,401,10574,22
 math,pilot_uniandes_co_rural,run exclusions,755,41493,179
 math,pilot_uniandes_co_bogota,run exclusions,1080,73138,217
 math,pilot_mpieva_de_main,run exclusions,508,42374,365
@@ -173,8 +173,8 @@ trog,pilot_uniandes_co_bogota,RT filter + item exclusions,561,30409,91
 trog,pilot_uniandes_co_rural,RT filter + item exclusions,378,16734,91
 vocab,pilot_mpieva_de_main,RT filter + item exclusions,493,34230,156
 vocab,pilot_western_ca_main,RT filter + item exclusions,309,16740,157
-vocab,pilot_uniandes_co_bogota,RT filter + item exclusions,355,20135,150
-vocab,pilot_uniandes_co_rural,RT filter + item exclusions,431,25434,152
+vocab,pilot_uniandes_co_bogota,RT filter + item exclusions,355,19941,149
+vocab,pilot_uniandes_co_rural,RT filter + item exclusions,431,25245,151
 hf,pilot_uniandes_co_bogota,RT filter + item exclusions,519,30669,10
 hf,pilot_mpieva_de_main,RT filter + item exclusions,545,32320,10
 hf,pilot_western_ca_main,RT filter + item exclusions,360,21787,24
@@ -186,4 +186,4 @@ sds,pilot_uniandes_co_rural,RT filter + item exclusions,20,1177,24
 tom,pilot_mpieva_de_main,RT filter + item exclusions,494,13388,84
 tom,pilot_western_ca_main,RT filter + item exclusions,224,5943,77
 tom,pilot_uniandes_co_bogota,RT filter + item exclusions,229,5448,24
-tom,pilot_uniandes_co_rural,RT filter + item exclusions,91,2521,82
+tom,pilot_uniandes_co_rural,RT filter + item exclusions,91,2506,81

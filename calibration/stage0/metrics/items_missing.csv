@@ -124,7 +124,7 @@ D1,matrix,pilot_mpieva_de_main,de-DE,FALSE,TRUE,FALSE,matrix_set3_pd_mat68,9,9,1
 D1,mg,pilot_mpieva_de_main,de-DE,FALSE,TRUE,FALSE,mg_forward_2grid_len8,2,2,1,no response variance in the fit data
 D1,mg,pilot_mpieva_de_main,de-DE,FALSE,TRUE,FALSE,mg_backward_2grid_len8,1,1,1,no response variance in the fit data
 D1,mrot,pilot_uniandes_co_rural,es-CO,FALSE,TRUE,FALSE,mrot_2d_goat_040,528,12,1,no response variance in the fit data
-D1,mrot,pilot_uniandes_co_bogota,es-CO,FALSE,TRUE,FALSE,mrot_2d_goat_040,371,12,1,no response variance in the fit data
+D1,mrot,pilot_uniandes_co_bogota,es-CO,FALSE,TRUE,FALSE,mrot_2d_goat_040,370,12,1,no response variance in the fit data
 D1,mrot,pilot_western_ca_main,en-US,FALSE,TRUE,FALSE,mrot_2d_goat_040,152,12,1,no response variance in the fit data
 D1,mrot,pilot_mpieva_de_main,de-DE,FALSE,TRUE,FALSE,mrot_2d_goat_040,77,12,1,no response variance in the fit data
 D1,sds,pilot_western_ca_main,en-US,FALSE,TRUE,FALSE,sds_4match_choice4_0m1n,2,1,1,no response variance in the fit data
@@ -161,7 +161,7 @@ D1,tom,pilot_uniandes_co_rural,es-CO,FALSE,TRUE,FALSE,tom_story15_interpretation
 D1,tom,pilot_uniandes_co_bogota,es-CO,FALSE,TRUE,FALSE,tom_story15_interpretation_reality_check_2,51,127,1,no response variance in the fit data
 D1,tom,pilot_western_ca_main,en-US,FALSE,TRUE,FALSE,tom_story15_interpretation_reality_check_2,22,127,1,no response variance in the fit data
 D1,trog,pilot_uniandes_co_bogota,es-CO,FALSE,TRUE,FALSE,trog_embedding_cat_cow_chase_black,665,NA,NA,not in the fit data
-D1,trog,pilot_uniandes_co_rural,es-CO,FALSE,TRUE,FALSE,trog_embedding_cat_cow_chase_black,556,NA,NA,not in the fit data
+D1,trog,pilot_uniandes_co_rural,es-CO,FALSE,TRUE,FALSE,trog_embedding_cat_cow_chase_black,555,NA,NA,not in the fit data
 D1,trog,pilot_western_ca_main,en-US,FALSE,TRUE,FALSE,trog_embedding_cat_cow_chase_black,345,NA,NA,not in the fit data
 D1,vocab,pilot_mpieva_de_main,de-DE,TRUE,TRUE,FALSE,vocab_word_potato,206,193,1,no response variance in the fit data
 D1,vocab,pilot_mpieva_de_main,de-DE,TRUE,TRUE,FALSE,vocab_word_hedgehog,201,194,1,no response variance in the fit data

@@ -2,11 +2,13 @@ task,dataset,n_runs,reason
 hf,pilot_capecoast_gh_main,57,fewer than 100 runs with model items
 hf,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
 hf,rfp1_mpib_de_main,33,fewer than 100 runs with model items
+hf,rfp1_utdt_intl_ys,372,matches exclude_groups (_intl_ys$)
 hf,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 math,pilot_capecoast_gh_main,46,fewer than 100 runs with model items
 math,rfp1_donders_nl_ride,1,fewer than 100 runs with model items
 math,rfp1_mpib_de_main,9,fewer than 100 runs with model items
-math,rfp1_mpib_intl_ys,67,fewer than 100 runs with model items
+math,rfp1_mpib_intl_ys,67,matches exclude_groups (_intl_ys$)
+math,rfp1_utdt_intl_ys,178,matches exclude_groups (_intl_ys$)
 math,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 matrix,pilot_capecoast_gh_main,22,fewer than 100 runs with model items
 matrix,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
@@ -15,24 +17,27 @@ matrix,rfp2_grade_pe_main,17,fewer than 100 runs with model items
 mg,pilot_capecoast_gh_main,53,fewer than 100 runs with model items
 mg,rfp1_donders_nl_ride,2,fewer than 100 runs with model items
 mg,rfp1_mpib_de_main,13,fewer than 100 runs with model items
-mg,rfp1_mpib_intl_ys,57,fewer than 100 runs with model items
+mg,rfp1_mpib_intl_ys,57,matches exclude_groups (_intl_ys$)
 mg,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 mrot,pilot_capecoast_gh_main,43,fewer than 100 runs with model items
 mrot,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
 mrot,rfp1_mpib_de_main,23,fewer than 100 runs with model items
-mrot,rfp1_mpib_intl_ys,72,fewer than 100 runs with model items
+mrot,rfp1_mpib_intl_ys,72,matches exclude_groups (_intl_ys$)
 mrot,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 sds,pilot_capecoast_gh_main,57,fewer than 100 runs with model items
 sds,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
 sds,rfp1_mpib_de_main,27,fewer than 100 runs with model items
+sds,rfp1_utdt_intl_ys,372,matches exclude_groups (_intl_ys$)
 sds,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 tom,pilot_capecoast_gh_main,51,fewer than 100 runs with model items
 tom,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
 tom,rfp1_mpib_de_main,30,fewer than 100 runs with model items
-tom,rfp1_mpib_intl_ys,75,fewer than 100 runs with model items
+tom,rfp1_mpib_intl_ys,75,matches exclude_groups (_intl_ys$)
+tom,rfp1_utdt_intl_ys,378,matches exclude_groups (_intl_ys$)
 tom,rfp2_grade_pe_main,20,fewer than 100 runs with model items
 trog,pilot_capecoast_gh_main,58,fewer than 100 runs with model items
 trog,rfp1_donders_nl_ride,3,fewer than 100 runs with model items
 trog,rfp1_mpib_de_main,29,fewer than 100 runs with model items
-trog,rfp1_mpib_intl_ys,80,fewer than 100 runs with model items
+trog,rfp1_mpib_intl_ys,80,matches exclude_groups (_intl_ys$)
+trog,rfp1_utdt_intl_ys,198,matches exclude_groups (_intl_ys$)
 trog,rfp2_grade_pe_main,20,fewer than 100 runs with model items
