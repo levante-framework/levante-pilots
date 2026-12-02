@@ -27,3 +27,11 @@ calibration/cache/
 calibration/*/02_scoring_outputs/model_registry
 calibration/archive_*/
 03_summaries/calibration/calibration_report.html
+
+# the tasks paper's child-level scores (calibration/build_paper_inputs.R): D1
+# is under embargo, so they're shared through Redivis, not git
+02_scoring_outputs/scores/registry_scores.rds
+02_scoring_outputs/scores/scores_custom.rds
+02_scoring_outputs/scores/scores_mefs.rds
+calibration/paper_inputs/01_fetched_data
+calibration/paper_inputs/02_scoring_outputs

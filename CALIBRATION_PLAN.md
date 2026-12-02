@@ -293,9 +293,9 @@ and `min_runs` instead (see "Adding groups").
 
 Notebooks resolve paths with `stage_path()`, keyed on the `CALIB_STAGE` env
 var, e.g. `CALIB_STAGE=stage1a quarto render`.
-- The notebooks stop if `CALIB_STAGE` is unset, so today's
-  `01_fetched_data/` and `02_scoring_outputs/` are never overwritten. The
-  tasks paper keeps reading those.
+- The notebooks stop if `CALIB_STAGE` is unset, so they never overwrite
+  `01_fetched_data/` and `02_scoring_outputs/` (the tasks paper's old inputs;
+  it now reads from Redivis, see "Tasks paper").
 - The notebooks also stop if the installed levantemodels or mirt differs
   from `expected_packages`.
 
@@ -772,5 +772,53 @@ After this repo's work, follow the handoff's rollout:
    corpus, and name `corpus` in the dev → prod sync. The CAT ignores
    discrimination (core-tasks#449), so 2PL tasks are administered as Rasch.
 
-The report serves as the release note. The tasks paper stays on R0→D0 (the
-`stage0_local` snapshot) unless we decide to move it.
+The report serves as the release note.
+
+## Tasks paper
+
+**Decided 2026-12-02:** the tasks paper moves from R0→D0 to N1L on D1 (D2's
+pilot datasets are D1's versions, so D2 restricted to the pilots is D1), with
+SDS 2PL by item class, Stories Rasch, H&F Rasch and linking to R0, and with
+every dataset scored under the pooled prior. It doesn't wait for the
+production release.
+
+**Separation (2026-12-02):** levante-pilots builds the paper's inputs and
+uploads them to the access-controlled Redivis dataset `levante_paper_tasks:2atc`
+(D1 is under embargo). The paper reads only that dataset: its `inputs.R`
+fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
+`.rds` files its chapters read. It no longer reads this repo.
+
+- `calibration/build_paper_inputs.R` builds the inputs in
+  `calibration/paper_inputs/` (`MD5SUMS`, `manifest.yml` and `schema.csv`
+  tracked).
+  - `registry_scores.rds` has only the selected models' scores, scored with
+    `score_irt()` from the linked parameters. The other models in N1L's
+    registry are on N1's scale.
+  - The pooled-prior scores match `prior_scoring.R`'s exactly.
+  - `mod_stats.rds` is N1's, with the selected multigroup models' empirical
+    reliabilities recomputed from the pooled-prior scores.
+  - `mod_subgroup_stats.rds` (reliability by age group and sex) is now
+    computed from the paper's scores within each subgroup, instead of refits
+    by subgroup (`02_subgroup_invariance.qmd`). The mental-rotation paper's
+    sex file covers only 1,777 of D1's 2,810 children.
+  - SRE and MEFS are rebuilt from D1 as in `score_general.qmd`.
+- `calibration/paper_inputs_tables.R` flattens the files into 13 tables:
+  nested columns become long tables, every table gets a `row_order` column,
+  and a `schema` table records each column's R class.
+- `calibration/upload_paper_inputs.R` uploads the tables, reads them back,
+  and releases only if each matches the local one exactly once classes and
+  row order are restored. Then set `paper_inputs_version` in the paper's
+  `inputs.R`. Its `paper_objects()` mirrors `paper_tables()` here; change
+  them together.
+- Versions: v1.0 held the files as files, v2.0 as tables, and v2.1 added the
+  `schema` table (the one the paper reads).
+- The child-level files were untracked from `02_scoring_outputs/scores/` and
+  gitignored; their D0 versions stay in git history. The D1 copies promoted
+  into `01_fetched_data/` and `02_scoring_outputs/` on 2026-12-02 aren't read
+  by anything any more.
+- The paper's `task_mods` (`_01-tasks.qmd`) names SDS `2plclass` and Stories
+  `rasch`. Its text still describes the R0 models and numbers.
+- `link_scale.R` links the records' parameters but not their stored scores
+  (`@scores`), so `levantemodels::scores()` on an N1L record (and on A2's,
+  built from them) returns N1-scale scores, off by B. Scoring with
+  `score_irt()` is unaffected.
