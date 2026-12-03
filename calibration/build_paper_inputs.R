@@ -34,6 +34,9 @@
 #   02_scoring_outputs/mod_subgroup_stats.rds
 #                                           reliability of the scores above by
 #                                           age group and sex
+#   02_scoring_outputs/mod_subgroup_bic.rds BIC of configural and scalar models
+#                                           by age group and sex
+#                                           (02_subgroup_invariance.qmd)
 
 suppressPackageStartupMessages({
   library(tidyverse)
@@ -162,11 +165,11 @@ stopifnot("a selected model's reliability wasn't replaced" =
 write_rds(mod_stats, out_path("02_scoring_outputs/mod_stats.rds"), compress = "gz")
 
 # reliability by age group and sex (decided 2026-12-02): empirical reliability
-# of the scores above within each subgroup, replacing the refits by age group
-# and sex of 02_score_data/01_fit_irt/02_subgroup_invariance.qmd (whose sex
-# data covers only part of D1). Age groups as there: runs aged 5 to 13, split
-# at 9. Sex from the mental-rotation paper's file, as there, which covers
-# 1,777 of D1's 2,810 children. Multigroup models' scores share a scale across
+# of the scores above within each subgroup. Age groups and sex as in
+# 02_score_data/01_fit_irt/02_subgroup_invariance.qmd, which tests invariance
+# across them: runs aged 5 to 13, split at 9; sex from the sites' demographic
+# files, then the caregiver survey (stage1b's child_sex.rds, 2,080 of D1's
+# 2,810 children). Multigroup models' scores share a scale across
 # datasets, so their reliability pools the datasets; by-language models' scales
 # differ by language, so theirs is the run-weighted mean of each language's
 # reliability
@@ -177,7 +180,7 @@ run_ages <- runs_filtered_trials |>
   mutate(age_group = cut(age, include.lowest = TRUE, breaks = seq(min_age, max_age, length.out = 3)) |>
            as.character() |> str_remove_all("[\\(\\)\\[\\]]") |> str_replace(",", "_")) |>
   select(run_id, user_id, age_group)
-sex <- read_rds(here("../papers/mental-rotation/data/sex_data_cleaned.rds"))
+sex <- read_rds(file.path(data_dir, "child_sex.rds")) |> select(user_id, sex)
 subgroups <- bind_rows(
   run_ages |> transmute(run_id, group_var = "age_group", group = age_group),
   runs_filtered_trials |> distinct(run_id, user_id) |> inner_join(sex, by = "user_id") |>
@@ -194,6 +197,11 @@ subgroup_rxx <- scores |>
   nest(rxx = c(group, empirical_rxx)) |>
   select(model_type, group_var, task, itemtype, nfact, invariance, rxx)
 write_rds(subgroup_rxx, out_path("02_scoring_outputs/mod_subgroup_stats.rds"))
+
+# invariance across age group and sex: BIC of configural and scalar models by
+# subgroup, from 02_subgroup_invariance.qmd
+invisible(file.copy(here("calibration/stage1b/02_scoring_outputs/subgroup_bic.rds"),
+                    out_path("02_scoring_outputs/mod_subgroup_bic.rds"), overwrite = TRUE))
 
 invisible(file.copy(file.path(model_dir, "all_coefs.rds"), out_path("02_scoring_outputs/all_coefs.rds"),
           overwrite = TRUE))
@@ -238,6 +246,7 @@ yaml::write_yaml(list(
   scoring = "multigroup models: pooled prior; by-language models: their own sample",
   runs_scored = n_distinct(scores$run_id),
   scores = nrow(scores),
-  subgroup_reliability = "from the scores, not refits by subgroup"
+  subgroup_reliability = "from the scores, not refits by subgroup",
+  subgroup_invariance = "configural vs scalar refits by age group and sex (stage1b subgroup_bic.rds)"
 ), file.path(out, "manifest.yml"))
 message("wrote ", length(files), " files to ", out)

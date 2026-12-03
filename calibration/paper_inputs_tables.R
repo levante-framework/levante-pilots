@@ -17,12 +17,13 @@ paper_files <- c(
   all_coefs            = "02_scoring_outputs/all_coefs.rds",
   mod_stats            = "02_scoring_outputs/mod_stats.rds",
   mod_subgroup_stats   = "02_scoring_outputs/mod_subgroup_stats.rds",
+  mod_subgroup_bic     = "02_scoring_outputs/mod_subgroup_bic.rds",
   registry_scores      = "02_scoring_outputs/scores/registry_scores.rds",
   scores_custom        = "02_scoring_outputs/scores/scores_custom.rds",
   scores_mefs          = "02_scoring_outputs/scores/scores_mefs.rds"
 )
 flat_files <- c("run_exclusions", "runs_filtered_trials", "all_coefs",
-                "registry_scores", "scores_custom", "scores_mefs")
+                "registry_scores", "scores_custom", "scores_mefs", "mod_subgroup_bic")
 mod_stats_lists <- c("overlap_bic", "scalar_rxx", "lang_bic", "lang_rxx")
 
 add_order <- \(df) dplyr::mutate(df, row_order = seq_len(dplyr::n()), .before = 1)

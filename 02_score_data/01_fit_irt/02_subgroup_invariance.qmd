@@ -1,308 +1,170 @@
-```{r}
+---
+title: "Measurement invariance across age group and sex"
+---
+
+Tests whether each task's selected model holds across age groups and across
+sexes, by comparing configural and scalar multigroup versions of it by BIC on
+the items both groups saw (as `01_fit_irt_modular.qmd` does across datasets).
+Run on a calibration stage, e.g.
+`CALIB_STAGE=stage1b quarto render 02_score_data/01_fit_irt/02_subgroup_invariance.qmd`.
+
+- **Tasks:** the tasks whose selected model is a scalar multigroup model across
+  datasets (not Vocabulary, Language Sounds or ROAR-Word, which are modeled by
+  language). Each keeps its selected item type: Rasch, 2PL, or the 2PL with
+  slopes by item class for Same and Different. The item types come from the
+  linked stage's selection (stage1b_linked for stage1b), which is the same as
+  the base stage's.
+- **Age groups:** runs of children aged 5 to 13, split at 9.
+- **Sex:** from the sites' demographic files (via the mental-rotation paper's
+  `sex_data_cleaned.rds`), with the caregiver survey's `ChildSexBirth` at the
+  stage's dataset versions filling in children those don't cover.
+
+Writes, in `calibration/<stage>/`:
+
+- `01_fetched_data/child_sex.rds`: each child's sex and its source (gitignored)
+- `02_scoring_outputs/model_registry_age/`, `model_registry_sex/`: the models
+- `02_scoring_outputs/subgroup_bic.rds`: BIC per task, grouping and invariance
+
+```{r setup}
 library(tidyverse)
 library(glue)
 library(here)
 library(mirt)
-library(rlang)
+library(multidplyr)
 library(levantemodels)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
-```
+source(here("calibration/stages.R"))
+check_packages()
 
-```{r}
-# specify which tasks use rasch vs 2pl models
-scalar_rasch_tasks <- c("hf", "math", "matrix", "mg", "sds", "trog")
-scalar_2pl_tasks <- c("mrot", "tom")
-configural_rasch_tasks <- c("vocab", "pa", "swr")
-
-# load task data
-task_data_nested <- read_rds(here("01_fetched_data/task_data_nested.rds"))
-
-# specify which models to fit for rasch/2pl
-models_multigroup_rasch <- tibble(
-  nfact = 1,
-  itemtype = "Rasch",
-  invariance = c("configural", "scalar")
-)
-models_multigroup_2pl <- tibble(
-  nfact = 1,
-  itemtype = "2PL",
-  invariance = c("configural", "scalar")
-)
-models_pooled_rasch <- tibble(
-  nfact = 1,
-  itemtype = "Rasch"
-)
-```
-
-```{r}
-# load ages from runs
 min_age <- 5
 max_age <- 13
-runs_filtered_trials <- read_rds(here("01_fetched_data/runs_filtered_trials.rds"))
-run_ages <- runs_filtered_trials |>
-  select(run_id, age) |>
-  filter(!is.na(age), age >= min_age, age <= max_age)
+priors <- list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3))
+```
 
-# add ages and age groups to task data
-task_data_age <- task_data_nested |>
-  unnest(data) |>
-  inner_join(run_ages) |>
+```{r tasks}
+# each task's selected scalar multigroup model, from the linked stage's
+# selection when there is one
+linked_stage <- names(stages)[map_lgl(stages, \(s) identical(s$base_stage, calib_stage()) &&
+                                         !is.null(s$link_to))]
+selection_stage <- if (length(linked_stage)) linked_stage[[1]] else calib_stage()
+subgroup_models <- read_rds(here("calibration", selection_stage, "02_scoring_outputs/mods_best.rds")) |>
+  filter(model_set == "multigroup_dataset", invariance == "scalar") |>
+  distinct(task, itemtype) |>
+  mutate(itemtype = itemtype |> recode_values("rasch" ~ "Rasch", "2pl" ~ "2PL", "2plclass" ~ "2PLclass"))
+subgroup_models
+```
+
+```{r data}
+task_data_nested <- read_rds(stage_path("01_fetched_data/task_data_nested.rds")) |>
+  filter(item_task %in% subgroup_models$task)
+runs <- read_rds(stage_path("01_fetched_data/runs_filtered_trials.rds"))
+
+run_ages <- runs |>
+  filter(!is.na(age), age >= min_age, age <= max_age) |>
   # 2 age groups, split at middle of range
-  mutate(age_group = cut(age, include.lowest = TRUE,
-                         breaks = seq(min_age, max_age, length.out = 3)) |>
-           # transform group strings to only letters and underscore
+  mutate(age_group = cut(age, include.lowest = TRUE, breaks = seq(min_age, max_age, length.out = 3)) |>
            as.character() |> str_remove_all("[\\(\\)\\[\\]]") |> str_replace(",", "_")) |>
+  select(run_id, age_group)
+```
+
+```{r sex}
+# sites' demographic files first, then the caregiver survey
+sex_demographics <- read_rds(here("../papers/mental-rotation/data/sex_data_cleaned.rds")) |>
+  mutate(source = "demographics")
+surveys <- cached(paste0("caregiver_surveys_", calib_stage()),
+                  process_surveys(stage_settings()$dataset_spec, survey_types = "caregiver"))
+sex_survey <- surveys |>
+  filter(as.character(question) == "ChildSexBirth", specific_scope == "child_id") |>
+  summarise(sex = na.omit(string_response) |> unique() |>
+              (\(x) if (length(x) == 1) x else NA_character_)(),
+            .by = specific_scope_id) |>
+  filter(!is.na(sex)) |>
+  transmute(user_id = specific_scope_id, sex, source = "caregiver survey")
+child_sex <- bind_rows(sex_demographics, sex_survey) |>
+  distinct(user_id, .keep_all = TRUE)
+write_rds(child_sex, stage_path("01_fetched_data/child_sex.rds"))
+
+# coverage of the stage's children, and agreement where both sources have a child
+runs |>
+  distinct(dataset, user_id) |>
+  left_join(child_sex, by = "user_id") |>
+  count(dataset, source)
+inner_join(sex_demographics, sex_survey, by = "user_id") |>
+  count(demographics = sex.x, survey = sex.y)
+```
+
+```{r subgroup-data}
+trials <- task_data_nested |> unnest(data)
+task_data_age <- trials |>
+  inner_join(run_ages, by = "run_id") |>
   nest(data = -c(age_group, item_task))
-
-task_data_age_scalar <- task_data_age |>
-  filter(item_task %in% c(scalar_rasch_tasks, scalar_2pl_tasks))
-
-task_data_age_configural <- task_data_age |>
-  filter(item_task %in% configural_rasch_tasks)
-```
-
-```{r}
-# registry directory for age invariance models
-regdir_age <- here("02_scoring_outputs", "model_registry_age")
-
-# fit multigroup rasch models
-scalar_rasch_tasks |>
-  walk(\(task) fit_task_models_multigroup(
-    task_data = task_data_age_scalar,
-    models = models_multigroup_rasch,
-    priors = list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3)),
-    task = task,
-    group = age_group,
-    registry_dir = regdir_age)
-  )
-
-# fit multigroup 2pl models
-scalar_2pl_tasks |>
-  walk(\(task) fit_task_models_multigroup(
-    task_data = task_data_age_scalar,
-    models = models_multigroup_2pl,
-    priors = list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3)),
-    task = task,
-    group = age_group,
-    registry_dir = regdir_age)
-  )
-
-# fit pooled rasch models
-task_age_groups <- expand_grid(task = configural_rasch_tasks,
-                               age_group = unique(task_data_aged$age_group))
-walk2(task_age_groups$task, task_age_groups$age_group,
-      \(tsk, grp) fit_task_models_pooled(
-        task_data = task_data_age_configural,
-        models = models_pooled_rasch,
-        priors = list(d = c("norm", 0, 3)),
-        task = tsk,
-        subset_var = age_group,
-        subset_val = grp,
-        registry_dir = regdir_age))
-```
-
-```{r}
-# load and code age models
-mods_age <- list_models(regdir_age) |> load_models(regdir_age)
-mods_age_coded <- mods_age |> code_models() |> mutate(BIC = map_dbl(mod_rec, BIC))
-
-# extract BICs
-mods_age_bic <- mods_age_coded |>
-  filter(subset == "overlap_items") |>
-  select(model_set, task, itemtype, nfact, invariance, BIC)
-
-# compare BICs by invariance
-mods_age_bic |>
-  pivot_wider(names_from = invariance, values_from = BIC) |>
-  mutate(delta_bic = configural - scalar)
-
-# create mirt objects out of model records for multigroup models
-mods_age_multigroup <- mods_age_coded |>
-  filter(subset == "all_items") |>
-  mutate(mod = map(mod_rec, model_from_record)) |>
-  mutate(group = map(mod, \(m) m@Data$groupNames),
-         group_models = map(mod, multigroup_extract_groups)) |>
-  select(model_set, subset, group, task, itemtype, nfact, invariance, group_models) |>
-  unnest(cols = c("group_models", "group"))
-
-# extract reliabilities for multigroup models
-mods_age_multigroup_rxx <- mods_age_multigroup |>
-  mutate(scores = map(group_models, \(m) fscores(m, method = "EAP", full.scores.SE = TRUE)),
-         empirical_rxx = map_dbl(scores, empirical_rxx)) |>
-  select(model_set, task, itemtype, nfact, invariance, group, empirical_rxx)
-
-# compare reliabilities by age group for multigroup models
-mods_age_multigroup_rxx |>
-  pivot_wider(names_from = group, values_from = empirical_rxx)
-
-# create mirt objects out of model records for separate by age group models
-mods_age_configural <- mods_age_coded |>
-  filter(model_set == "by_age_group") |>
-  mutate(mod = map(mod_rec, model_from_record))
-
-# extract reliabilities for separate by age group models
-mods_age_configural_rxx <- mods_age_configural |>
-  mutate(scores = map(mod, \(m) fscores(m, method = "EAP", full.scores.SE = TRUE)),
-         empirical_rxx = map_dbl(scores, empirical_rxx)) |>
-  select(model_set, task, itemtype, nfact, invariance, group = subset, empirical_rxx)
-
-# compare reliabilities by age group for separate by age group models
-mods_age_configural_rxx |>
-  pivot_wider(names_from = group, values_from = empirical_rxx)
-```
-
-```{r}
-# load sex/gender from mental rotation
-sex_data_cleaned <- read_rds(here("../papers/mental-rotation", "data/sex_data_cleaned.rds"))
-
-# add sex to task data
-task_data_sex <- task_data_nested |>
-  unnest(data) |>
-  inner_join(sex_data_cleaned) |>
+task_data_sex <- trials |>
+  inner_join(child_sex |> select(user_id, sex), by = "user_id") |>
   nest(data = -c(sex, item_task))
 
-task_data_sex_scalar <- task_data_sex |>
-  filter(item_task %in% c(scalar_rasch_tasks, scalar_2pl_tasks))
-
-task_data_sex_configural <- task_data_sex |>
-  filter(item_task %in% configural_rasch_tasks)
+# runs per task and group
+bind_rows(
+  age_group = task_data_age |> mutate(runs = map_int(data, \(d) n_distinct(d$run_id))) |>
+    select(item_task, group = age_group, runs),
+  sex = task_data_sex |> mutate(runs = map_int(data, \(d) n_distinct(d$run_id))) |>
+    select(item_task, group = sex, runs),
+  .id = "group_var") |>
+  pivot_wider(names_from = c(group_var, group), values_from = runs)
 ```
 
-```{r}
-# registry directory for sex invariance models
-regdir_sex <- here("02_scoring_outputs", "model_registry_sex")
-
-# fit multigroup rasch models
-scalar_rasch_tasks |>
-  walk(\(task) fit_task_models_multigroup(
-    task_data = task_data_sex_scalar,
-    models = models_multigroup_rasch,
-    priors = list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3)),
+```{r fit}
+fit_subgroups <- function(task, itemtype, task_data, group, registry_dir) {
+  fit_task_models_multigroup(
+    task_data = task_data,
+    models = tibble(nfact = 1, itemtype = itemtype, invariance = c("configural", "scalar")),
+    priors = priors,
     task = task,
-    group = sex,
-    registry_dir = regdir_sex)
-  )
+    group = {{ group }},
+    registry_dir = registry_dir,
+    slope_classes = if (itemtype == "2PLclass") sds_slope_classes)
+}
 
-# fit multigroup 2pl models
-scalar_2pl_tasks |>
-  walk(\(task) fit_task_models_multigroup(
-    task_data = task_data_sex_scalar,
-    models = models_multigroup_2pl,
-    priors = list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3)),
-    task = task,
-    group = sex,
-    registry_dir = regdir_sex)
-  )
+regdir_age <- stage_path("02_scoring_outputs", "model_registry_age")
+regdir_sex <- stage_path("02_scoring_outputs", "model_registry_sex")
+unlink(c(regdir_age, regdir_sex), recursive = TRUE)
 
-# fit pooled rasch models
-task_sex_groups <- expand_grid(task = configural_rasch_tasks,
-                               sex = unique(task_data_sex$sex))
-walk2(task_sex_groups$task, task_sex_groups$sex,
-      \(tsk, grp) fit_task_models_pooled(
-        task_data = task_data_sex_configural,
-        models = models_pooled_rasch,
-        priors = list(d = c("norm", 0, 3)),
-        task = tsk,
-        subset_var = sex,
-        subset_val = grp,
-        registry_dir = regdir_sex))
+fit_start <- Sys.time()
+cluster <- new_cluster(nrow(subgroup_models)) |>
+  cluster_library(c("tidyverse", "mirt", "glue", "rlang", "levantemodels")) |>
+  cluster_copy(c("fit_subgroups", "priors", "task_data_age", "task_data_sex",
+                 "regdir_age", "regdir_sex")) |>
+  cluster_assign_each(task = subgroup_models$task, itemtype = subgroup_models$itemtype)
+cluster_send(cluster, fit_subgroups(task, itemtype, task_data_age, age_group, regdir_age))
+cluster_send(cluster, fit_subgroups(task, itemtype, task_data_sex, sex, regdir_sex))
+fit_minutes <- round(as.numeric(difftime(Sys.time(), fit_start, units = "mins")), 1)
+fit_minutes
 ```
 
-```{r}
-# load and code sex models
-mods_sex <- list_models(regdir_sex) |> load_models(regdir_sex)
-mods_sex_coded <- mods_sex |> code_models() |> mutate(BIC = map_dbl(mod_rec, BIC))
+```{r bic}
+subgroup_bic <- list(age_group = regdir_age, sex = regdir_sex) |>
+  imap(\(regdir, group_var) {
+    list_models(regdir) |>
+      load_models(regdir) |>
+      code_models() |>
+      filter(subset == "overlap_items") |>
+      mutate(BIC = map_dbl(mod_rec, BIC),
+             runs = map_int(mod_rec, \(r) length(r@runs)),
+             items = map_int(mod_rec, \(r) length(r@items))) |>
+      select(task, itemtype, invariance, BIC, runs, items) |>
+      mutate(group_var = group_var, .before = 1)
+  }) |>
+  list_rbind()
+stopifnot("a task is missing a model" =
+            nrow(subgroup_bic) == 2 * 2 * nrow(subgroup_models))
+write_rds(subgroup_bic, stage_path("02_scoring_outputs/subgroup_bic.rds"))
 
-# extract BICs
-mods_sex_bic <- mods_sex_coded |>
-  filter(subset == "overlap_items") |>
-  select(model_set, task, itemtype, nfact, invariance, BIC)
-
-# compare BICs by invariance
-mods_sex_bic |>
+# scalar vs configural: a positive difference favors scalar invariance
+subgroup_bic |>
+  select(group_var, task, itemtype, invariance, BIC) |>
   pivot_wider(names_from = invariance, values_from = BIC) |>
   mutate(delta_bic = configural - scalar)
 
-# create mirt objects out of model records for multigroup models
-mods_sex_multigroup <- mods_sex_coded |>
-  filter(subset == "all_items") |>
-  mutate(mod = map(mod_rec, model_from_record)) |>
-  mutate(group = map(mod, \(m) m@Data$groupNames),
-         group_models = map(mod, multigroup_extract_groups)) |>
-  select(model_set, subset, group, task, itemtype, nfact, invariance, group_models) |>
-  unnest(cols = c("group_models", "group"))
-
-# extract reliabilities for multigroup models
-mods_sex_multigroup_rxx <- mods_sex_multigroup |>
-  mutate(scores = map(group_models, \(m) fscores(m, method = "EAP", full.scores.SE = TRUE)),
-         empirical_rxx = map_dbl(scores, empirical_rxx)) |>
-  select(model_set, task, itemtype, nfact, invariance, group, empirical_rxx)
-
-# compare reliabilities by sex group for multigroup models
-mods_sex_multigroup_rxx |>
-  pivot_wider(names_from = group, values_from = empirical_rxx)
-
-# create mirt objects out of model records for separate by sex group models
-mods_sex_configural <- mods_sex_coded |>
-  filter(model_set == "by_sex") |>
-  mutate(mod = map(mod_rec, model_from_record))
-
-# extract reliabilities for separate by sex group models
-mods_sex_configural_rxx <- mods_sex_configural |>
-  mutate(scores = map(mod, \(m) fscores(m, method = "EAP", full.scores.SE = TRUE)),
-         empirical_rxx = map_dbl(scores, empirical_rxx)) |>
-  select(model_set, task, itemtype, nfact, invariance, group = subset, empirical_rxx)
-
-# compare reliabilities by sex group for separate by sex group models
-mods_sex_configural_rxx |>
-  pivot_wider(names_from = group, values_from = empirical_rxx)
-```
-
-```{r}
-subgroup_bic <- bind_rows(
-  mods_age_bic |> nest(bic = c(invariance, BIC)),
-  mods_sex_bic |> nest(bic = c(invariance, BIC))
-)
-
-subgroup_rxx <- bind_rows(mods_age_multigroup_rxx, mods_age_configural_rxx,
-                          mods_sex_multigroup_rxx, mods_sex_configural_rxx) |>
-  nest(rxx = c(group, empirical_rxx))
-
-mod_subgroup_stats <- full_join(subgroup_rxx, subgroup_bic) |>
-  # mutate(model_set = str_remove(model_set, "multigroup_")) |>
-  separate_wider_delim(model_set, names = c("model_type", "group_var"),
-                       delim = "_", too_many = "merge") |>
-  mutate(model_type = model_type |> replace_values("by" ~ "singlegroup"),
-         invariance = invariance |> replace_values("" ~ "configural"))
-  # rename(group_var = model_set) |>
-
-write_rds(mod_subgroup_stats, here("02_scoring_outputs/mod_subgroup_stats.rds"))
-```
-
-
-```{r}
-# could be interesting to compare test information across subgroups
-# but currently not possible because can't extract groups from configural models
-
-# theta <- seq(-6, 6, length.out = 1000)
-# mods_age_info <- mods_age_objs |>
-#   mutate(testinfo = map(group_models, \(m) tibble(theta = theta, info = testinfo(m, theta))))
-# 
-# age_info <- mods_age_info |>
-#   select(item_task = task, group, testinfo) |>
-#   unnest(testinfo) |>
-#   left_join(task_info)
-# 
-# ggplot(age_info, aes(x = theta, y = info, colour = group)) +
-#   facet_wrap(vars(task), nrow = 2, scales = "free_x") +
-#   # geom_segment(aes(xend = theta, y = 0, yend = info, colour = group), linetype = "dotted",
-#   #              linewidth = 0.5,
-#   #              data = task_info_peaks) +
-#   geom_line(aes(group = group)) +
-#   scale_x_continuous(expand = expansion(mult = .025)) +
-#   scale_y_continuous(expand = expansion(mult = .025)) +
-#   scale_colour_ptol() +
-#   labs(x = "Ability (IRT score)", y = "Test information", colour = "") +
-#   theme(legend.position = "bottom")
+update_manifest(subgroup_fit_minutes = fit_minutes,
+                subgroup_sex_sources = "sex_data_cleaned.rds (mental-rotation paper), then caregiver survey ChildSexBirth")
 ```

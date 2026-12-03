@@ -797,12 +797,21 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   - The pooled-prior scores match `prior_scoring.R`'s exactly.
   - `mod_stats.rds` is N1's, with the selected multigroup models' empirical
     reliabilities recomputed from the pooled-prior scores.
-  - `mod_subgroup_stats.rds` (reliability by age group and sex) is now
-    computed from the paper's scores within each subgroup, instead of refits
-    by subgroup (`02_subgroup_invariance.qmd`). The mental-rotation paper's
-    sex file covers only 1,777 of D1's 2,810 children.
+  - `mod_subgroup_stats.rds` (reliability by age group and sex) is computed
+    from the paper's scores within each subgroup.
+  - `mod_subgroup_bic.rds` (invariance across age group and sex) comes from
+    `02_score_data/01_fit_irt/02_subgroup_invariance.qmd`, now run on
+    stage1b (2026-12-03): configural and scalar versions of each
+    site-invariant task's selected model (SDS's class model included), by
+    age group and by sex. Scalar is preferred everywhere (ΔBIC 122–2,428).
+  - Sex comes from the sites' demographic files (the mental-rotation paper's
+    `sex_data_cleaned.rds`), with the caregiver survey's `ChildSexBirth` at
+    D1's versions filling gaps (`stage1b/01_fetched_data/child_sex.rds`):
+    2,080 of D1's 2,810 children, against 1,777 from the files alone. The
+    two sources disagree for 25 of the 1,033 children both cover; the files
+    win. Leipzig stays at 218 of 356 without newer site files.
   - SRE and MEFS are rebuilt from D1 as in `score_general.qmd`.
-- `calibration/paper_inputs_tables.R` flattens the files into 13 tables:
+- `calibration/paper_inputs_tables.R` flattens the files into 14 tables:
   nested columns become long tables, every table gets a `row_order` column,
   and a `schema` table records each column's R class.
 - `calibration/upload_paper_inputs.R` uploads the tables, reads them back,
@@ -810,8 +819,10 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   row order are restored. Then set `paper_inputs_version` in the paper's
   `inputs.R`. Its `paper_objects()` mirrors `paper_tables()` here; change
   them together.
-- Versions: v1.0 held the files as files, v2.0 as tables, and v2.1 added the
-  `schema` table (the one the paper reads).
+- Versions: v1.0 held the files as files, v2.0 as tables, v2.1 added the
+  `schema` table, and v2.2 the subgroup BICs and the combined sex source
+  (the one the paper reads). The paper's knitr cache keys on the version
+  (`cache.inputs`), so a new version reruns every chunk.
 - The child-level files were untracked from `02_scoring_outputs/scores/` and
   gitignored; their D0 versions stay in git history. The D1 copies promoted
   into `01_fetched_data/` and `02_scoring_outputs/` on 2026-12-02 aren't read

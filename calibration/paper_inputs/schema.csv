@@ -93,6 +93,14 @@ scores_mefs,adaptive,logical,NA
 scores_mefs,site,character,NA
 scores_mefs,dataset,character,NA
 scores_mefs,age,numeric,NA
+mod_subgroup_bic,row_order,integer,NA
+mod_subgroup_bic,group_var,character,NA
+mod_subgroup_bic,task,character,NA
+mod_subgroup_bic,itemtype,character,NA
+mod_subgroup_bic,invariance,character,NA
+mod_subgroup_bic,BIC,numeric,NA
+mod_subgroup_bic,runs,integer,NA
+mod_subgroup_bic,items,integer,NA
 trials,row_order,integer,NA
 trials,group_order,integer,NA
 trials,team,character,NA

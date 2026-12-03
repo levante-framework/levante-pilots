@@ -15,3 +15,6 @@ exclusions_version: v4_3
 local_exclusions: calibration/exclusions_local.csv
 scoring_prep_levantemodels: e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04
 fit_minutes: 18.0
+subgroup_fit_minutes: 4.6
+subgroup_sex_sources: sex_data_cleaned.rds (mental-rotation paper), then caregiver
+  survey ChildSexBirth
