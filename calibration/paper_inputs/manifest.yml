@@ -1,7 +1,7 @@
 date: '2026-12-03'
-git_sha: 77d423dd0bd9556f1b254c0e4b85236b311c210c
+git_sha: 5285a5f638172f34f4bcd619c0683ef05cea958e
 data: D1 (calibration/stage1b/manifest.yml)
-models: N1L (calibration/stage1b_linked/manifest.yml)
+models: N1, not linked to R0 (calibration/stage1b/manifest.yml)
 scoring: 'multigroup models: pooled prior; by-language models: their own sample'
 runs_scored: 29249
 scores: 29249

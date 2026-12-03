@@ -8,9 +8,11 @@
 # R0 on D0 (kept in calibration/stage0_local/) to:
 # - data: D1, the four pilot datasets at their 2026-11-10 versions (D2's pilot
 #   datasets are the same versions, so D2 restricted to the pilots is D1);
-# - models: N1L, N1's selected models with R0's scale where R0 has a model of
-#   the same type (SDS 2PL with slopes by item class, Stories Rasch, H&F Rasch;
-#   SDS and Stories stay on N1's scale, unlinked.csv);
+# - models: N1's selected models (SDS 2PL with slopes by item class, Stories
+#   Rasch, H&F Rasch), on N1's own scale. They were linked to R0's scale (N1L)
+#   until 2026-12-03, when the team decided against linking: scoring under the
+#   pooled prior changes scores anyway (CALIBRATION_PLAN.md, "Production
+#   rollout");
 # - scoring: multigroup models score every dataset under the pooled prior (the
 #   equal-weight mixture of the four datasets' latent distributions);
 #   by-language models have one group, so their scores are unchanged.
@@ -21,12 +23,10 @@
 #     task_data_nested.rds                  stage1b's, unchanged
 #   02_scoring_outputs/scores/registry_scores.rds
 #                                           the selected models' scores only
-#                                           (the other models in N1L's registry
-#                                           are on N1's scale)
 #   02_scoring_outputs/mod_stats.rds        N1's, with the selected multigroup
 #                                           models' empirical reliabilities
 #                                           from the pooled-prior scores
-#   02_scoring_outputs/all_coefs.rds        N1L's
+#   02_scoring_outputs/all_coefs.rds        N1's
 #   02_scoring_outputs/scores/scores_custom.rds
 #                                           SRE, as in 02_score_data/score_general.qmd
 #   02_scoring_outputs/scores/scores_mefs.rds
@@ -49,7 +49,7 @@ Sys.setenv(CALIB_STAGE = "stage1b")
 check_packages()
 
 data_dir <- here("calibration/stage1b/01_fetched_data")
-model_dir <- here("calibration/stage1b_linked/02_scoring_outputs")
+model_dir <- here("calibration/stage1b/02_scoring_outputs")
 regdir <- file.path(model_dir, "model_registry")
 out <- here("calibration/paper_inputs")
 out_path <- \(...) {
@@ -81,7 +81,7 @@ pooled_label <- "pooled prior"
 
 score_model <- \(task, model_set, subset, itemtype, nfact, invariance, mod_rec) {
   spec <- list(model_set = model_set, subset = subset, itemtype = itemtype,
-               nfact = nfact, invariance = invariance, redivis_source = "stage1b_linked")
+               nfact = nfact, invariance = invariance, redivis_source = "stage1b")
   trials <- task_data_nested |>
     filter(item_task == task, model_set != "by_language" | language == subset)
   pmap(trials, \(dataset, data, ...) {
@@ -118,14 +118,11 @@ stopifnot(
 )
 
 # by-language models have one group, so their scores should be the ones stored
-# at fit time, carried onto R0's scale (link_scale.R links the parameters but
-# leaves the records' stored scores on N1's scale)
+# at fit time
+stopifnot("a model is linked" = all(map_lgl(best$mod_rec, \(r) is.null(r@fit$linked))))
 own <- best |>
   filter(model_set == "by_language") |>
-  mutate(own = map(mod_rec, \(r) {
-    link <- r@fit$linked %||% list(A = 1, B = 0)
-    levantemodels::scores(r) |> mutate(ability = link$A * ability + link$B)
-  })) |>
+  mutate(own = map(mod_rec, levantemodels::scores)) |>
   select(task, subset, own) |>
   unnest(own) |>
   inner_join(scores, by = c("task", "subset", "run_id"))
@@ -242,7 +239,7 @@ yaml::write_yaml(list(
   date = as.character(Sys.Date()),
   git_sha = system("git rev-parse HEAD", intern = TRUE),
   data = "D1 (calibration/stage1b/manifest.yml)",
-  models = "N1L (calibration/stage1b_linked/manifest.yml)",
+  models = "N1, not linked to R0 (calibration/stage1b/manifest.yml)",
   scoring = "multigroup models: pooled prior; by-language models: their own sample",
   runs_scored = n_distinct(scores$run_id),
   scores = nrow(scores),

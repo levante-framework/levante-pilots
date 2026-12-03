@@ -401,6 +401,12 @@ of the four pilots don't change.
 
 ## Group priors in scoring
 
+**Decision (confirmed with the team 2026-12-03): score every dataset under the
+pooled prior**, the equal-weight mixture of the calibration's datasets'
+latent distributions, so that the same responses get the same score in any
+dataset. Added groups keep their estimated distributions for the record but
+aren't used as priors. Production needs this in `score()` (see the rollout).
+
 **Question (2026-11-25):** under each dataset's own prior, the same responses
 score lower in a dataset with a lower mean. Should every dataset be scored
 under one pooled prior instead, or without a prior (WLE)?
@@ -426,8 +432,29 @@ decision):
 
 ## Scale linking
 
-**Decision (2026-11-25): link each new calibration to the previous scale,
-instead of re-anchoring on Leipzig.**
+**Superseded (decided with the team 2026-12-03): don't link the new
+calibration to R0's scale.** Scoring every dataset under the pooled prior
+changes released scores anyway, so keeping R0's origin isn't worth the extra
+step. Consequences:
+
+- **What's released:** N1's own scale (Leipzig's mean at 0 for multigroup
+  models, each language's sample for by-language models), not N1L. A2 has to
+  be rebuilt on N1 (`stage2a_added`'s `base_stage` from `stage1b_linked` to
+  `stage1b`, then `add_groups.R`).
+- **Scores move by more than the prior change:** unlinked, N1's scale sits
+  0.06–0.49 logits below R0's on the multigroup tasks (most for H&F, −0.47),
+  and the by-language tasks shift by up to 0.4 per language (the negatives of
+  `link_constants.csv`'s B). Every site is rescored, so scores within a
+  release stay comparable; the release note must say that every task's scale
+  changes and that scores shouldn't be compared across releases.
+- **Moot:** `link_scale.R`'s stale stored scores in linked records.
+- **Still worth considering for N2:** a fixed reference sample (below), which
+  would keep the origin from moving between calibrations without linking.
+
+The analysis that led to the earlier decision is kept below.
+
+**Earlier decision (2026-11-25): link each new calibration to the previous
+scale, instead of re-anchoring on Leipzig.**
 
 - **Why:** every calibration fixes its reference group's mean at 0: Leipzig's
   runs for multigroup models, and each language's sample for by-language
@@ -674,7 +701,8 @@ Done:
 
 **Decisions of 2026-11-25:**
 - Link to the previous scale (see "Scale linking"). N1L is built. A2 should
-  be redone on N1L.
+  be redone on N1L. (Reversed 2026-12-03: no linking; A2 is to be rebuilt on
+  N1.)
 - SDS: use an intermediate model with one slope per class of items, since it
   fits considerably better than Rasch and the 2PL and represents the datasets'
   variability better than Rasch. The classes are settled (see "Model
@@ -750,8 +778,12 @@ Next:
    N3.
 10. Render the report. Choose the calibration whose models go to production.
 
-After this repo's work, follow the handoff's rollout:
+After this repo's work, follow the handoff's rollout. Decided 2026-12-03:
+every dataset is scored under the pooled prior, and the released models are
+N1 (plus added groups) on N1's own scale, without linking to R0 (see "Group
+priors in scoring" and "Scale linking").
 1. **Release the registry and scoring table as v2_5 (R1).**
+   - Release N1's models, or A2 rebuilt on N1, not N1L.
    - The scoring table needs a Leipzig swr row: v2_4 has none, though its
      registry has the de-DE model.
    - Upload order (levante-data-tools `scripts/registry/`):
@@ -761,6 +793,8 @@ After this repo's work, follow the handoff's rollout:
      and the fetched data, in a non-public Redivis dataset.
    - If A2 is used, add the `registry_version` column to `scoring_models`.
 2. **Production processing:**
+   - score every dataset under the pooled prior in `score()` (today it uses a
+     dataset's own group when the model has it);
    - make production scoring attach `hf_form` (`score()` and
      `process_dataset:zr0v`);
    - use exclusions v4_3 plus the local exclusions, after moving them to the
@@ -772,15 +806,17 @@ After this repo's work, follow the handoff's rollout:
    corpus, and name `corpus` in the dev → prod sync. The CAT ignores
    discrimination (core-tasks#449), so 2PL tasks are administered as Rasch.
 
-The report serves as the release note.
+The report serves as the release note. It must say that every task's scale
+changes (no linking), not only SDS's and ToM's.
 
 ## Tasks paper
 
-**Decided 2026-12-02:** the tasks paper moves from R0→D0 to N1L on D1 (D2's
+**Decided 2026-12-02:** the tasks paper moves from R0→D0 to N1 on D1 (D2's
 pilot datasets are D1's versions, so D2 restricted to the pilots is D1), with
-SDS 2PL by item class, Stories Rasch, H&F Rasch and linking to R0, and with
-every dataset scored under the pooled prior. It doesn't wait for the
-production release.
+SDS 2PL by item class, Stories Rasch and H&F Rasch, and with every dataset
+scored under the pooled prior. It doesn't wait for the production release.
+Its scores were linked to R0 (N1L) until inputs v2.3 (2026-12-03), when
+linking was dropped (see "Scale linking").
 
 **Separation (2026-12-02):** levante-pilots builds the paper's inputs and
 uploads them to the access-controlled Redivis dataset `levante_paper_tasks:2atc`
@@ -792,8 +828,7 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   `calibration/paper_inputs/` (`MD5SUMS`, `manifest.yml` and `schema.csv`
   tracked).
   - `registry_scores.rds` has only the selected models' scores, scored with
-    `score_irt()` from the linked parameters. The other models in N1L's
-    registry are on N1's scale.
+    `score_irt()`.
   - The pooled-prior scores match `prior_scoring.R`'s exactly.
   - `mod_stats.rds` is N1's, with the selected multigroup models' empirical
     reliabilities recomputed from the pooled-prior scores.
@@ -820,8 +855,8 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   `inputs.R`. Its `paper_objects()` mirrors `paper_tables()` here; change
   them together.
 - Versions: v1.0 held the files as files, v2.0 as tables, v2.1 added the
-  `schema` table, and v2.2 the subgroup BICs and the combined sex source
-  (the one the paper reads). The paper's knitr cache keys on the version
+  `schema` table, v2.2 the subgroup BICs and the combined sex source, and
+  v2.3 dropped the linking to R0 (the one the paper reads). The paper's knitr cache keys on the version
   (`cache.inputs`), so a new version reruns every chunk.
 - The child-level files were untracked from `02_scoring_outputs/scores/` and
   gitignored; their D0 versions stay in git history. The D1 copies promoted
@@ -832,4 +867,4 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
 - `link_scale.R` links the records' parameters but not their stored scores
   (`@scores`), so `levantemodels::scores()` on an N1L record (and on A2's,
   built from them) returns N1-scale scores, off by B. Scoring with
-  `score_irt()` is unaffected.
+  `score_irt()` is unaffected. Moot since linking was dropped (2026-12-03).
