@@ -35,3 +35,6 @@ calibration/archive_*/
 02_scoring_outputs/scores/scores_mefs.rds
 calibration/paper_inputs/01_fetched_data
 calibration/paper_inputs/02_scoring_outputs
+
+scratch/
+roar/
