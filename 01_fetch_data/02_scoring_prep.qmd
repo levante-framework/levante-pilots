@@ -94,8 +94,7 @@ trial_data_valid <- trial_data_rt |>
   mutate(slow_rt = rt_numeric > 60000,
          fast_rt = rt_numeric < min_rt) |>
   filter(is.na(rt_numeric) | (!slow_rt & !fast_rt)) |>
-  select(-slow_rt, -fast_rt, -min_rt, -valid_trial, -validation_msg_trial) |>
-  mutate(ex_few_valid_trials = n() < 10, .by = run_id)
+  select(-slow_rt, -fast_rt, -min_rt, -valid_trial, -validation_msg_trial)
 
 # # old RT filtering (fast from validator, slow set to 30s)
 # trial_data_valid <- trial_data_subset |>
@@ -107,13 +106,9 @@ trial_data_valid <- trial_data_rt |>
 #   select(-slow_rt, -fast_rt, -valid_trial, -validation_msg_trial) |>
 #   mutate(ex_few_valid_trials = n() < 10, .by = run_id)
 
-# filter out trials from runs that ended with too few valid trials
-trial_data_filtered <- trial_data_valid |>
-  filter(!ex_few_valid_trials)
-
 # do various trial-level recoding of items/correctness
 # (H&F is recoded by form: v1, or v2 with response windows)
-trial_data_coded <- trial_data_filtered |>
+trial_data_coded <- trial_data_valid |>
   left_join(participants |> select(user_id, team, dataset), by = "user_id") |>
   relocate(team, dataset, .after = redivis_source) |>
   left_join(hf_forms(run_data, trial_data), by = "run_id") |>
@@ -129,6 +124,12 @@ if (!is.null(stage_settings()$local_exclusions)) {
     read_csv(here(stage_settings()$local_exclusions), col_types = cols(.default = "c")))
 }
 trial_data_included <- trial_data_coded |> apply_exclusions(exclusions)
+
+# filter out trials from runs left with too few valid trials after the RT
+# filter and the item exclusions
+trial_data_filtered <- trial_data_included |>
+  mutate(ex_few_valid_trials = n() < 10, .by = run_id) |>
+  filter(!ex_few_valid_trials)
 update_manifest(exclusions_version = stage_settings()$exclusions_version,
                 local_exclusions = stage_settings()$local_exclusions,
                 scoring_prep_levantemodels = packageDescription("levantemodels")$RemoteSha)
@@ -155,13 +156,17 @@ write_rds(runs_filtered_trials, stage_path("01_fetched_data/runs_filtered_trials
 run_exclusions <- runs_coded |>
   select(redivis_source, dataset, task_id, user_id, run_id, age, starts_with("ex_")) |>
   left_join(runs_coded_dup |> select(run_id, ex_duplicate)) |>
-  left_join(trial_data_valid |> distinct(run_id, ex_few_valid_trials))
+  # runs that reached the trial filters but have no trials left count as few
+  left_join(trial_data_included |> count(run_id, name = "n_valid"), by = "run_id") |>
+  mutate(ex_few_valid_trials = if_else(run_id %in% runs_filtered$run_id,
+                                       coalesce(n_valid, 0L) < 10, NA)) |>
+  select(-n_valid)
 write_rds(run_exclusions, stage_path("01_fetched_data/run_exclusions.rds"),
           compress = "gz")
 ```
 
 ```{r}
-task_data_nested <- trial_data_included |>
+task_data_nested <- trial_data_filtered |>
   select(-ex_few_valid_trials) |>
   nest(data = -c(item_task, team, dataset, language))
 
