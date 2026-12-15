@@ -24,7 +24,7 @@ v2_5) and the inputs to the tasks paper. Related files:
 - the other tasks: the lowest-BIC model, as in R0.
 
 Every dataset is scored under the pooled prior, on N1's own scale, with no
-linking to R0. The tasks paper already uses N1 on D1 (inputs v3.5).
+linking to R0. The tasks paper already uses N1 on D1 (inputs v3.6).
 
 **Release candidate:** A2, which is N1 with the other sites' datasets added
 as groups, without a refit. Rebuilt on N1 on 2026-12-15 (the N1L-based A2 is
@@ -392,11 +392,11 @@ production release.
   ([5, 9), [9, 13)) and sex (from `02_subgroup_invariance.qmd` on stage1b;
   scalar preferred everywhere); child sex from site files with the caregiver
   survey filling gaps; SRE and MEFS; item counts; and item exclusions.
-- **Current version: v3.5** (2026-12-14). Earlier: v1.0 files, v2.0 tables,
+- **Current version: v3.6** (2026-12-15). Earlier: v1.0 files, v2.0 tables,
   v2.1 schema, v2.2 subgroup BICs and the combined sex source, v2.3 no
   linking, v2.4 `child_subgroups`, v3.0 new age groups, v3.1–v3.4 item counts
   and maximum trials, v3.5 `item_exclusions` and the glitched Memory run
-  excluded.
+  excluded, v3.6 `age` in `run_exclusions`.
 
 ## Decision log
 

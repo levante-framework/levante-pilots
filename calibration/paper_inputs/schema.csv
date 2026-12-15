@@ -5,6 +5,7 @@ run_exclusions,dataset,character,NA,NA
 run_exclusions,task_id,character,NA,NA
 run_exclusions,user_id,character,NA,NA
 run_exclusions,run_id,character,NA,NA
+run_exclusions,age,numeric,NA,NA
 run_exclusions,ex_empty,logical,NA,NA
 run_exclusions,ex_no_item_uid,logical,NA,NA
 run_exclusions,ex_straightlining,logical,NA,NA
