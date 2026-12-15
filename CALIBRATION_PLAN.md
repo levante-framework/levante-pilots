@@ -24,7 +24,7 @@ v2_5) and the inputs to the tasks paper. Related files:
 - the other tasks: the lowest-BIC model, as in R0.
 
 Every dataset is scored under the pooled prior, on N1's own scale, with no
-linking to R0. The tasks paper already uses N1 on D1 (inputs v3.6).
+linking to R0. The tasks paper already uses N1 on D1 (inputs v3.7).
 
 **Release candidate:** A2, which is N1 with the other sites' datasets added
 as groups, without a refit. Rebuilt on N1 on 2026-12-15 (the N1L-based A2 is
@@ -49,9 +49,15 @@ the tasks paper's (inputs v3.5).
 3. **Later, N2:** a full refit with the other sites included (see "Next
    calibration").
 
-Known discrepancy: one glitched Memory run (1.0.0-beta.21, 83 trials) is now
-excluded in the scoring prep as buggy, but N1 was fit with it and wasn't
-refit.
+Known discrepancies:
+- one glitched Memory run (1.0.0-beta.21, 83 trials) is now excluded in the
+  scoring prep as buggy, but N1 was fit with it and wasn't refit;
+- since 2026-12-15 the scoring prep counts a run's valid trials after the
+  item exclusions (before, runs left with < 10 trials by them were kept).
+  In D1 this drops 234 runs (186 Pattern Matching, 47 ToM, 1 TROG) that N1
+  was fit with; N1 wasn't refit, and the paper doesn't score them (v3.7).
+  The other stages' scoring prep outputs (A2's candidate scores, D3) predate
+  the fix and still include such runs.
 
 ## Notation
 
@@ -434,11 +440,12 @@ production release.
   ([5, 9), [9, 13)) and sex (from `02_subgroup_invariance.qmd` on stage1b;
   scalar preferred everywhere); child sex from site files with the caregiver
   survey filling gaps; SRE and MEFS; item counts; and item exclusions.
-- **Current version: v3.6** (2026-12-15). Earlier: v1.0 files, v2.0 tables,
+- **Current version: v3.7** (2026-12-15). Earlier: v1.0 files, v2.0 tables,
   v2.1 schema, v2.2 subgroup BICs and the combined sex source, v2.3 no
   linking, v2.4 `child_subgroups`, v3.0 new age groups, v3.1–v3.4 item counts
   and maximum trials, v3.5 `item_exclusions` and the glitched Memory run
-  excluded, v3.6 `age` in `run_exclusions`.
+  excluded, v3.6 `age` in `run_exclusions`; v3.7 valid trials counted after
+  the item exclusions (234 fewer runs scored).
 
 ## Decision log
 
@@ -475,4 +482,6 @@ production release.
   A2 scores D0 and D1 exactly as N1. The item DIF result is unchanged.
   `export_scores.R` now scores every dataset under the pooled prior and drops
   the `scale` column (every task's scale is new). The report drops N1L from
-  its comparisons.
+  its comparisons. Scoring prep now counts valid trials after the item
+  exclusions; paper inputs v3.7 drop the 234 D1 runs this excludes, without
+  refitting N1.

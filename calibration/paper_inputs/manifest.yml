@@ -1,9 +1,9 @@
 date: '2026-12-15'
-git_sha: edbe65759e8a9466931756cec73ce5ad09c5afaa
+git_sha: 91859734bf0aabdad81b396a22a8849f0ad662fa
 data: D1 (calibration/stage1b/manifest.yml)
 models: N1, not linked to R0 (calibration/stage1b/manifest.yml)
 scoring: 'multigroup models: pooled prior; by-language models: their own sample'
-runs_scored: 29248
-scores: 29248
+runs_scored: 29014
+scores: 29014
 subgroup_reliability: from the scores, not refits by subgroup
 subgroup_invariance: configural vs scalar refits by age group and sex (stage1b subgroup_bic.rds)
