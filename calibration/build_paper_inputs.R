@@ -108,11 +108,13 @@ model_runs <- best |>
   mutate(run_id = map(mod_rec, \(r) r@runs)) |>
   select(task, subset, run_id) |>
   unnest(run_id)
-# runs that the scoring prep excluded as buggy after the models were fit (the
-# glitched Memory run, 2026-12-14) are no longer scored; the models keep them,
-# since refitting for one run wouldn't change them meaningfully
+# runs that the scoring prep excluded after the models were fit are no longer
+# scored: the glitched Memory run (ex_buggy, 2026-12-14) and the runs left
+# with fewer than 10 trials by the item exclusions (ex_few_valid_trials, which
+# was computed before them until 2026-12-15; 234 runs, mostly Pattern
+# Matching); the models keep them, since they hold ~0.1% of the trials
 excluded_since_fit <- read_rds(file.path(data_dir, "run_exclusions.rds")) |>
-  filter(ex_buggy) |>
+  filter(ex_buggy | ex_few_valid_trials %in% TRUE) |>
   pull(run_id)
 message("models' runs excluded since the fit, not scored: ",
         sum(model_runs$run_id %in% excluded_since_fit))
