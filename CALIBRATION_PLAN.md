@@ -34,7 +34,8 @@ models should be settled on them before other sites are added. Adding sites
 - **A2:** N1 with the D2 datasets added as groups, without refitting (see
   "Adding groups").
 - **N1L:** N1 carried onto R0's scale, with H&F's Rasch model (see "Scale
-  linking"). This is the release candidate.
+  linking"). It was the release candidate until linking was dropped
+  (2026-12-03); the candidate is now A2 rebuilt on N1.
 
 **Conditions** are written `calibration→data`: the data being scored with a
 calibration's models. The scored data are always processed with the new
@@ -873,7 +874,8 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   into `01_fetched_data/` and `02_scoring_outputs/` on 2026-12-02 aren't read
   by anything any more.
 - The paper's `task_mods` (`_01-tasks.qmd`) names SDS `2plclass` and Stories
-  `rasch`. Its text still describes the R0 models and numbers.
+  `rasch`. Its text was updated to the N1 models and numbers (tasks-paper
+  commits 2026-12-07 to 12-14).
 - `link_scale.R` links the records' parameters but not their stored scores
   (`@scores`), so `levantemodels::scores()` on an N1L record (and on A2's,
   built from them) returns N1-scale scores, off by B. Scoring with
