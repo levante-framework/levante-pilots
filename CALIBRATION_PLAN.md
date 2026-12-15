@@ -27,25 +27,22 @@ Every dataset is scored under the pooled prior, on N1's own scale, with no
 linking to R0. The tasks paper already uses N1 on D1 (inputs v3.5).
 
 **Release candidate:** A2, which is N1 with the other sites' datasets added
-as groups, without a refit. The current A2 is built on N1L, which is retired,
-so it has to be rebuilt on N1 first.
+as groups, without a refit. Rebuilt on N1 on 2026-12-15 (the N1L-based A2 is
+in `archive_stage2a_added_20261215`). The candidate scores
+(`stage2a_added/02_scoring_outputs/scores/candidate_scores_2026-12-15.csv`)
+score every dataset under the pooled prior; the pilot datasets' scores equal
+the tasks paper's (inputs v3.5).
 
 **Next:**
-1. **Rebuild A2 on N1.**
-   - In `stages.R`, set `stage2a_added`'s `base_stage` to `"stage1b"`.
-   - Run `add_groups.R`, then `metrics.R stage2a_added`, `item_dif.R` and
-     `prior_scoring.R`.
-   - Re-export the candidate scores (`export_scores.R`), under the pooled
-     prior, and render the report.
-2. **Open decisions:**
+1. **Open decisions:**
    - how to score vocabulary in languages with no model yet (es-AR, en-GB,
      es-PE, nl-NL; 1,478 runs in D2). The option on the table is the nearest
      locale's model (es-AR → es-CO, en-GB → en-US);
    - confirm that A2's Math is released despite the added sites'
      differential item functioning (see "Adding groups").
-3. **Production rollout,** tracked in `RELEASE_TODO.txt` (summary under
+2. **Production rollout,** tracked in `RELEASE_TODO.txt` (summary under
    "Release").
-4. **Later, N2:** a full refit with the other sites included (see "Next
+3. **Later, N2:** a full refit with the other sites included (see "Next
    calibration").
 
 Known discrepancy: one glitched Memory run (1.0.0-beta.21, 83 trials) is now
@@ -254,7 +251,7 @@ the pilots' scores don't change.
   - A dataset is flagged if its share of items off is more than 5 points
     above the highest among N1's datasets.
 
-**Result** (on the N1L-based A2; to recheck after the rebuild): Math is the
+**Result** (rechecked on A2 on N1, 2026-12-15; unchanged): Math is the
 only task where the added datasets clearly differ, with 11–14% of items off
 against at most 2% in N1's datasets. Each site has its own profile (Berlin:
 number identification; Sheffield: fractions; UTDT: arithmetic), which suggests
@@ -430,3 +427,10 @@ production release.
   be rebuilt on N1. Paper inputs v2.3.
 - **2026-12-10 to 12-14:** paper inputs v3.0–v3.5 (subgroups, item counts,
   item exclusions, glitched Memory run).
+- **2026-12-15:** A2 rebuilt on N1 (`base_stage = "stage1b"`). The same 20
+  task × dataset groups are added; each group's mean differs from the
+  N1L-based A2's by exactly the linking constant (0 for SDS and Stories), and
+  A2 scores D0 and D1 exactly as N1. The item DIF result is unchanged.
+  `export_scores.R` now scores every dataset under the pooled prior and drops
+  the `scale` column (every task's scale is new). The report drops N1L from
+  its comparisons.

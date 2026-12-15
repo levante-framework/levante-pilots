@@ -61,15 +61,16 @@ stages <- list(
   stage2b = list(dataset_spec = c(pilots_current, sites_2a, young_2b), exclusions_version = "v4_3",
                  local_exclusions = local_exclusions),
   # N1L: N1's selected models carried onto R0's scale with linking.R's
-  # constants (no refit), built by calibration/link_scale.R
+  # constants (no refit), built by calibration/link_scale.R. Retired 2026-12-03
   stage1b_linked = list(base_stage = "stage1b", link_to = "stage0"),
-  # A2: N1L's selected scalar models with stage 2a's datasets added as groups
-  # (no refit), built by calibration/add_groups.R from base_stage's models and
+  # A2: N1's selected scalar models with stage 2a's datasets added as groups
+  # (no refit; rebuilt on N1 2026-12-15 after N1L was retired), built by
+  # calibration/add_groups.R from base_stage's models and
   # data_stage's scoring-ready trials (add_groups_multigroup(), levantemodels
   # #42). Datasets matching exclude_groups stay on the pooled prior: the
   # younger-sibling datasets, until a stage for younger children (decided
   # 2026-11-24)
-  stage2a_added = list(base_stage = "stage1b_linked", data_stage = "stage2a", min_runs = 100,
+  stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
                        exclude_groups = "_intl_ys$")
 )
 

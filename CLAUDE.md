@@ -29,7 +29,10 @@ Several people and their Claude sessions work in this repo.
 
 ### Running things
 
-- R: this repo's renv library, with `RENV_ACTIVATE_PROJECT=FALSE`. Each stage
+- R: this repo's renv library, without activating renv (its lockfile is stale):
+  `RENV_ACTIVATE_PROJECT=FALSE R_LIBS="$PWD/renv/library/macos/R-4.5/aarch64-apple-darwin20"`.
+  `RENV_ACTIVATE_PROJECT=FALSE` alone falls back to the user library, whose
+  levantemodels and mirt fail `check_packages()`. Each stage
   in `calibration/stages.R` pins the levantemodels and mirt versions, and the
   notebooks stop if the installed ones differ. Install mirt from r-universe
   (`install.packages("mirt", repos = "https://philchalmers.r-universe.dev")`);
