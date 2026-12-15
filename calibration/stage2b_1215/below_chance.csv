@@ -1,0 +1,20 @@
+task,language,item_uid,n,accuracy,chance,p,pilot_n,pilot_accuracy,correct,datasets,locally_excluded
+math,en-GB,math_fraction_512_16_14,83,0.060240963855421686,0.25,6.228405773263721e-6,108,0.35185185185185186,5,rfp1_sheffield_gb_main,FALSE
+math,en-GB,math_fraction_39_13_23,65,0.1076923076923077,0.25,0.0036012944073011703,92,0.44565217391304346,7,rfp1_sheffield_gb_main,FALSE
+math,en-GB,math_fraction_13_25_1115,153,0.1568627450980392,0.25,0.003725914997956291,144,0.3680555555555556,24,rfp1_sheffield_gb_main,FALSE
+matrix,de-DE,matrix_downex_item18,28,0,0.25,3.174792714133597e-4,NA,NA,0,"pilot_leuphana_de_main, rfp1_mpib_de_main",FALSE
+sre,es-CO,sre_spanish_ai_174,86,0.2558139534883721,0.5,3.2721136655853954e-6,248,0.20967741935483872,22,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
+sre,es-CO,sre_spanish_ai_human_33,76,0.34210526315789475,0.5,0.00395259001392988,238,0.3319327731092437,26,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
+sre,es-CO,sre_spanish_ai_human_6,88,0.36363636363636365,0.5,0.006875192869251459,266,0.15789473684210525,32,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
+swr,es-CO,swr_etsuriod,664,0.44728915662650603,0.5,0.003683300781586894,1849,0.7560843699296917,297,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
+tom,es-AR,tom_story14_moral_reasoning_false_belief_1,1212,0.3803630363036304,0.5,3.68675473277727e-17,296,0.8040540540540541,461,"rfp1_utdt_ar_main, rfp1_utdt_intl_ys",FALSE
+tom,en-US,tom_story2_moral_reasoning_false_belief_2,33,0.18181818181818182,0.5,1.6203173436224474e-4,914,0.6958424507658644,6,"pilot_bostonchildrens_us_main, pilot_capecoast_gh_main, pilot_langcog_us_downex",FALSE
+tom,es-CO,tom_story1_reality_known_false_belief,55,0.2545454545454545,0.5,1.7764055931574014e-4,903,0.6755260243632336,14,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+tom,es-CO,tom_story12_second_order_false_belief_1,47,0.2553191489361702,0.5,5.442691032371299e-4,269,0.7286245353159851,12,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+tom,es-CO,tom_story2_moral_reasoning_false_belief_1,57,0.2807017543859649,0.5,6.317797362177345e-4,933,0.7491961414790996,16,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+tom,es-CO,tom_story6_second_order_false_belief_2,76,0.17105263157894737,0.33,0.0015216599365286334,922,0.5976138828633406,13,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+tom,es-CO,tom_story8_moral_reasoning_false_belief_1,43,0.27906976744186046,0.5,0.0027007863272956447,265,0.8264150943396227,12,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+tom,es-CO,tom_story15_interpretation_false_belief,57,0.3157894736842105,0.5,0.003754087767075117,300,0.77,18,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
+trog,en-US,trog_neither_pencil_long_nor_red,150,0.12,0.25,6.14073727083392e-5,867,0.6597462514417531,18,"pilot_bostonchildrens_us_main, pilot_capecoast_gh_main",FALSE
+trog,en-US,trog_embedding_boy_dog_chase_big,75,0.09333333333333334,0.25,5.423752777370866e-4,915,0.28852459016393445,7,"pilot_bostonchildrens_us_main, pilot_capecoast_gh_main",FALSE
+trog,de-DE,trog_embedding_boy_dog_chase_big,47,0.06382978723404255,0.25,9.897904229265282e-4,915,0.28852459016393445,3,"pilot_leuphana_de_main, rfp1_mpib_de_main",FALSE

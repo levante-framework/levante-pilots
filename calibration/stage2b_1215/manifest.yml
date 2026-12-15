@@ -1,0 +1,38 @@
+stage: stage2b_1215
+date: '2026-12-15'
+git_sha: a06cdb853a90ee247e0f78c05c8c8e7214e8faf3
+packages:
+  levantemodels: e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04
+  levante: 7675b0fdab0b126f17b000c82a92a110487f4ff4
+  mirt: b8d16ef137a9b61b2ef16133719b93cef8578715
+  redivis: aedb2c07e7b558f4b29625cf8581d41de6dcd520
+dataset_spec:
+- pilot_uniandes_co_bogota_raw:3j4z:v21_7
+- pilot_uniandes_co_rural_raw:66d2:v20_1
+- pilot_mpieva_de_main_raw:6c0n:v19_1
+- pilot_western_ca_main_raw:97mt:v19_17
+- partner_mpib_de_main_raw:7n7w:v9_30
+- pilot_capecoast_gh_main_raw:cnr4:v5_7
+- rfp1_calgary_ca_main_raw:5xar:v5_0
+- rfp1_calgary_intl_ys_raw:4ar7:v5_0
+- rfp1_donders_intl_ys_raw:fde8:v5_0
+- rfp1_donders_nl_ride_raw:bept:v5_10
+- rfp1_donders_nl_salto_raw:7pmk:v5_0
+- rfp1_mpib_de_main_raw:0yye:v7_26
+- rfp1_mpib_intl_ys_raw:3r52:v9_0
+- rfp1_sheffield_gb_main_raw:5tmz:v6_40
+- rfp1_sheffield_intl_ys_raw:1cny:v5_0
+- rfp1_utdt_ar_main_raw:3vkz:v7_4
+- rfp1_utdt_intl_ys_raw:8cjy:v7_7
+- rfp1_uzh_ch_main_raw:9y3y:v5_0
+- rfp1_uzh_intl_ys_raw:7yfk:v5_0
+- rfp2_grade_pe_main_raw:f5ph:v2_2
+- rfp2_monash_co_main_raw:7s4c:v3_0
+- pilot_bostonchildrens_us_main_raw:7e6c:v8_28
+- partner_sparklab_us_downex_raw:4n9e:v12_0
+- pilot_langcog_us_downex_raw:a6kb:v14_0
+- pilot_leuphana_de_main_raw:1j0w:v4_12
+- beta_tubingen_de_main_raw:015h:v1_3
+exclusions_version: v4_3
+local_exclusions: calibration/exclusions_local.csv
+scoring_prep_levantemodels: e8e65619b4b9f0c79b5e2402c3a5a1f5662c0f04

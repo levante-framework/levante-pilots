@@ -34,6 +34,10 @@ score every dataset under the pooled prior; the pilot datasets' scores equal
 the tasks paper's (inputs v3.5).
 
 **Next:**
+0. **Item parameters for the CAT** (priority from 2026-12-15): add the items
+   A2 lacks, including downex items, on A2's scale with every existing
+   parameter fixed. D3 refreshed as `stage2b_1215`; next is the estimation
+   (see "Item parameters for the CAT").
 1. **Open decisions:**
    - how to score vocabulary in languages with no model yet (es-AR, en-GB,
      es-PE, nl-NL; 1,478 runs in D2). The option on the table is the nearest
@@ -59,6 +63,7 @@ refit.
 | **D1** | the versions as of 2026-11-10: v21_0, v20_1, v19_0, v19_5 |
 | D2 | D1 + rfp1, rfp2, partner_mpib and Cape Coast |
 | D3 | D2 + Boston, Sparklab, LangCog downex and Leuphana (younger children) |
+| D3r | D3 at its 2026-12-15 versions, plus Tübingen (`beta_tubingen_de_main`, new) |
 
 **Calibrations:**
 
@@ -281,6 +286,43 @@ Tracked in `RELEASE_TODO.txt`. In brief:
 5. **Release note:** the report. It must say that every task's scale changes,
    that SDS's and Stories' models change, and that German ROAR-Word is newly
    scored.
+
+## Item parameters for the CAT
+
+Decided 2026-12-15: estimate parameters for as many items as possible to
+improve the CATs, including downex items, before a full refit. The new items
+are estimated with every A2 item and group parameter fixed (fixed item
+parameter calibration, as `add_groups_multigroup()` does for groups), so the
+scale doesn't move again after v2_5. The CAT ignores discrimination, so Rasch
+difficulties are enough. A full N3 refit waits for P8.
+
+**D3r** (`stage2b_1215`, fetched 2026-12-15 on levantemodels e8e6561; 18
+datasets with trials). The downex datasets have no new versions since
+November (Sparklab v12_0, 490 runs; LangCog v14_0, 45). Boston grew to 1,100
+runs, Leuphana to 291, and Tübingen has 48.
+
+**Items without A2 parameters** with at least 100 responses (SRE, which isn't
+IRT, left out; `scratch/` scripts, not committed):
+- Math: 11 early-numeracy items (counting, identifying and comparing small
+  numbers), 466–651 responses, from Sparklab and Boston (median age about 4).
+  Every Sparklab run also answers a median of 18 items with parameters.
+- Matrix: 15 downex items (149–154 responses, median age 4.2, Boston and the
+  German young-child datasets), whose runs answer a median of 4–7 items with
+  parameters; and `matrix_set3_md_mat5`, answered correctly by everyone, so
+  not estimable.
+- ROAR-Word: one word; about 12 more have 50–100 responses, nearly all easy.
+- Items in the corpus that no child in D3r answered can't be estimated.
+
+**Below-chance screen** (`stage2b_1215/below_chance.csv`, 19 cells): every
+hit outside SRE rises with age (developmental, kept) or is already known
+(Sheffield's fractions), except `matrix_downex_item18`: 0 of 28 in de-DE and
+.16 of 123 in en-US (median age 3.8, chance .25). Check its key with the task
+team before estimating it.
+
+**Next:** a levantemodels function that adds items to a scalar multigroup
+model with every existing parameter fixed, estimating the new items'
+difficulties together with the means and variances of any new groups (the
+young-child datasets carry the new items); then the CAT corpus update.
 
 ## Next calibration (N2, N3)
 
