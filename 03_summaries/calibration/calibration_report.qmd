@@ -1184,7 +1184,7 @@ this:
 All three use A2's item parameters (`r if (has_added) a2_base else "N1"`'s). The four pilot datasets
 are scored on D1, and the added datasets on D2.
 
-`r if (has_prior) glue("The two alternatives differ in what they give up. Without a prior, the gaps between datasets are almost the same as under each dataset's own prior (a median of {f2(median(gap_ratio$wle_ratio))} of their size; datasets more than 0.25 logits from Leipzig). So the own priors don't push the datasets apart; they reflect gaps the responses show. The pooled prior shrinks the gaps, to a median of {f2(median(gap_ratio$pooled_ratio))} of their size, by pulling every dataset towards the pooled mean: it gives the same responses the same score, but understates how far apart the datasets are. WLE does both, but is noisier: its reliability is a median of {f2(median(rxx_by_method$wle_drop))} lower than under the own prior, and up to {f2(max(rxx_by_method$wle_drop))} lower ({wle_worst$task}, {dataset_name(wle_worst$dataset)}). The pooled prior's reliability is about the same as the own prior's. Rank order within a dataset barely changes under either (r ≥ {f2(min(filter(prior, method != method_labels[['own']])$r_own))} with the own-prior scores).") else ''`
+`r if (has_prior) glue("The two alternatives differ in what they give up. Without a prior, the gaps between datasets are almost the same as under each dataset's own prior (a median of {f2(median(gap_ratio$wle_ratio))} of their size; datasets more than 0.25 logits from Leipzig). So the own priors don't push the datasets apart; they reflect gaps the responses show. The pooled prior shrinks the gaps, to a median of {f2(median(gap_ratio$pooled_ratio))} of their size, by pulling every dataset towards the pooled mean: it gives the same responses the same score, but understates how far apart the datasets are. WLE does both, but is noisier: its reliability is a median of {f2(median(rxx_by_method$wle_drop))} lower than under the own prior, and up to {f2(max(rxx_by_method$wle_drop))} lower ({wle_worst$task}, {dataset_name(wle_worst$dataset)}). The pooled prior's reliability is mostly about the same as the own prior's, but higher for some datasets where reliability is low (@tbl-prior-rxx). Rank order within a dataset barely changes under either (r ≥ {f2(min(filter(prior, method != method_labels[['own']])$r_own))} with the own-prior scores).") else ''`
 
 ```{r}
 #| eval: !expr has_prior
@@ -1241,6 +1241,58 @@ prior |>
   mutate(Dataset = dataset_name(dataset)) |>
   select(Task = task, Dataset, any_of(unname(method_labels))) |>
   arrange(Task, Dataset) |>
+  kable()
+```
+
+#### Site-level reliability under the own and the pooled prior
+
+```{r}
+#| eval: !expr has_prior
+# empirical reliability var(EAP) / (var(EAP) + mean PSD²) estimates
+# var(E[θ|y]) / var(θ) only if the EAPs come from the prior of the population
+# summarised (law of total variance). For a single dataset that is its own
+# prior; under the pooled prior the identity doesn't hold within a dataset, so
+# the own-prior value is the within-dataset reliability, and the gap between
+# the two is how far off a site-level reliability from pooled-prior scores is
+site_rxx <- prior |>
+  filter(method != method_labels[["wle"]]) |>
+  select(task, data, dataset, n, method, rxx) |>
+  pivot_wider(names_from = method, values_from = rxx) |>
+  rename(own = !!method_labels[["own"]], pooled = !!method_labels[["pooled"]]) |>
+  mutate(diff = pooled - own)
+site_rxx_d1 <- site_rxx |> filter(data == "D1")
+site_rxx_d2 <- site_rxx |> filter(data == "D2")
+site_rxx_big <- site_rxx_d1 |> filter(abs(diff) >= .02) |> arrange(-abs(diff))
+```
+
+`r if (has_prior) glue("The paper's site-level reliabilities use pooled-prior scores, but within a dataset the empirical reliability estimates var(E[θ|y]) / var(θ) only when the scores come from that dataset's own prior. The difference between the two shows how far off the pooled-prior site-level reliabilities are (@fig-prior-rxx, @tbl-prior-rxx). For the four pilot datasets, the pooled prior gives a reliability a median of {f3(median(site_rxx_d1$diff))} higher (range {f3(min(site_rxx_d1$diff))} to {f3(max(site_rxx_d1$diff))}); {nrow(site_rxx_big)} of {nrow(site_rxx_d1)} task-dataset combinations differ by .02 or more: {glue_collapse(glue('{site_rxx_big$task}, {dataset_name(site_rxx_big$dataset)} ({f2(site_rxx_big$own)} → {f2(site_rxx_big$pooled)})'), sep = '; ')}. The differences are largest where reliability is low to begin with (r = {f2(cor(site_rxx_d1$diff, site_rxx_d1$own))} between the difference and the own-prior reliability), where the prior matters most, and in datasets whose mean is far from the pooled mean, in either direction. For the added datasets (D2), which are further from the pilot datasets, the median difference is {f3(median(site_rxx_d2$diff))} (up to {f3(max(site_rxx_d2$diff))}). Only scalar models are included, so not Vocabulary, and these are A2's models ({a2_base}'s item parameters) on all of D1's runs, not the paper's N1 models and age range.") else ''`
+
+```{r}
+#| eval: !expr has_prior
+#| label: fig-prior-rxx
+#| fig-cap: "Empirical reliability of each dataset's scores under the pooled prior of the four pilot datasets against under the dataset's own prior, for the four pilot datasets (D1) and the added datasets (D2). The dashed line is equality; points above it have a higher reliability under the pooled prior."
+#| fig-width: 10
+#| fig-height: 5.5
+ggplot(site_rxx, aes(own, pooled, colour = dataset, shape = data)) +
+  geom_abline(colour = "grey60", linetype = "dashed") +
+  geom_point(size = 2) +
+  facet_wrap(vars(task), nrow = 2, labeller = labeller(task = label_wrap_gen(14))) +
+  scale_colour_manual(values = dataset_pal[prior_datasets], breaks = prior_datasets,
+                      labels = dataset_name, name = NULL) +
+  scale_shape_manual(values = c(D1 = 16, D2 = 17), name = NULL) +
+  coord_equal() +
+  labs(x = "Reliability under the dataset's own prior", y = "Reliability under the pooled prior") +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| eval: !expr has_prior
+#| label: tbl-prior-rxx
+#| tbl-cap: "Empirical reliability of each dataset's scores under its own prior and under the pooled prior of the four pilot datasets, and the difference (pooled − own), for the four pilot datasets (D1) and the added datasets (D2)."
+site_rxx |>
+  arrange(task, data, dataset_name(dataset)) |>
+  transmute(Task = task, Data = data, Dataset = dataset_name(dataset), Runs = n,
+            `Own prior` = f2(own), `Pooled prior` = f2(pooled), Difference = f3(diff)) |>
   kable()
 ```
 

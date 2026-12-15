@@ -14,6 +14,9 @@ paper_files <- c(
   run_exclusions       = "01_fetched_data/run_exclusions.rds",
   runs_filtered_trials = "01_fetched_data/runs_filtered_trials.rds",
   task_data_nested     = "01_fetched_data/task_data_nested.rds",
+  child_subgroups      = "01_fetched_data/child_subgroups.rds",
+  item_counts          = "01_fetched_data/item_counts.rds",
+  item_exclusions      = "01_fetched_data/item_exclusions.rds",
   all_coefs            = "02_scoring_outputs/all_coefs.rds",
   mod_stats            = "02_scoring_outputs/mod_stats.rds",
   mod_subgroup_stats   = "02_scoring_outputs/mod_subgroup_stats.rds",
@@ -23,7 +26,8 @@ paper_files <- c(
   scores_mefs          = "02_scoring_outputs/scores/scores_mefs.rds"
 )
 flat_files <- c("run_exclusions", "runs_filtered_trials", "all_coefs",
-                "registry_scores", "scores_custom", "scores_mefs", "mod_subgroup_bic")
+                "registry_scores", "scores_custom", "scores_mefs", "mod_subgroup_bic",
+                "child_subgroups", "item_counts", "item_exclusions")
 mod_stats_lists <- c("overlap_bic", "scalar_rxx", "lang_bic", "lang_rxx")
 
 add_order <- \(df) dplyr::mutate(df, row_order = seq_len(dplyr::n()), .before = 1)
@@ -52,12 +56,18 @@ paper_tables <- function(objects) {
   tables
 }
 
-# each table's columns and their R classes
+# each table's columns and their R classes, with factors' levels (separated by
+# "|") and POSIXct columns' time zones
 paper_schema <- function(tables) {
   purrr::imap(tables, \(t, name) tibble::tibble(
     table = name, column = names(t),
     class = unname(purrr::map_chr(t, \(x) class(x)[1])),
-    tz = unname(purrr::map_chr(t, \(x) if (inherits(x, "POSIXct")) attr(x, "tzone") %||% "" else NA_character_)))) |>
+    tz = unname(purrr::map_chr(t, \(x) if (inherits(x, "POSIXct")) attr(x, "tzone") %||% "" else NA_character_)),
+    levels = unname(purrr::map_chr(t, \(x) {
+      if (!is.factor(x)) return(NA_character_)
+      stopifnot("a factor level contains |" = !any(grepl("|", levels(x), fixed = TRUE)))
+      paste(levels(x), collapse = "|")
+    })))) |>
     purrr::list_rbind() |>
     # Redivis stores "" as null, so the local time zone ("") is recorded as NA
     dplyr::mutate(tz = dplyr::na_if(.data$tz, ""))

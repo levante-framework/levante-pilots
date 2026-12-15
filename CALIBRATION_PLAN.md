@@ -846,9 +846,9 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
     two sources disagree for 25 of the 1,033 children both cover; the files
     win. Leipzig stays at 218 of 356 without newer site files.
   - SRE and MEFS are rebuilt from D1 as in `score_general.qmd`.
-- `calibration/paper_inputs_tables.R` flattens the files into 14 tables:
+- `calibration/paper_inputs_tables.R` flattens the files into 16 tables:
   nested columns become long tables, every table gets a `row_order` column,
-  and a `schema` table records each column's R class.
+  and a 17th, `schema`, records each column's R class.
 - `calibration/upload_paper_inputs.R` uploads the tables, reads them back,
   and releases only if each matches the local one exactly once classes and
   row order are restored. Then set `paper_inputs_version` in the paper's
@@ -856,7 +856,17 @@ fetches a pinned version once into `inputs/` (gitignored) and rebuilds the
   them together.
 - Versions: v1.0 held the files as files, v2.0 as tables, v2.1 added the
   `schema` table, v2.2 the subgroup BICs and the combined sex source, and
-  v2.3 dropped the linking to R0 (the one the paper reads). The paper's knitr cache keys on the version
+  v2.3 dropped the linking to R0, v2.4 added `child_subgroups` (each run's age
+  group and sex) with factor levels in the schema, and v3.0 (2026-12-10) refit the subgroup BICs with age groups [5, 9) and
+  [9, 13), and v3.1 (2026-12-11) added `item_counts` (items
+  administered per task, for the paper's item count table), v3.2 corrected its Stories count to
+  before item exclusions (89, not 84), v3.3 counts items from all pilot trials,
+  before run exclusions too (Same & Different 61, not 58), v3.4 adds each
+  task's maximum trials per administration from the same unfiltered trials,
+  and v3.5 (2026-12-14; the one the paper reads) adds `item_exclusions` (each
+  excluded item's reason and scope, for the item screening text) and excludes
+  one glitched Memory run (1.0.0-beta.21, 83 trials) as buggy in the scoring
+  prep. That run is no longer scored, but N1 was not refit without it. Redivis picks the tags itself. The paper's knitr cache keys on the version
   (`cache.inputs`), so a new version reruns every chunk.
 - The child-level files were untracked from `02_scoring_outputs/scores/` and
   gitignored; their D0 versions stay in git history. The D1 copies promoted

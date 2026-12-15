@@ -61,11 +61,17 @@ task_data_nested <- read_rds(stage_path("01_fetched_data/task_data_nested.rds"))
 runs <- read_rds(stage_path("01_fetched_data/runs_filtered_trials.rds"))
 
 run_ages <- runs |>
-  filter(!is.na(age), age >= min_age, age <= max_age) |>
+  filter(!is.na(age), age >= min_age, age < max_age) |>
   # 2 age groups, split at middle of range
-  mutate(age_group = cut(age, include.lowest = TRUE, breaks = seq(min_age, max_age, length.out = 3)) |>
-           as.character() |> str_remove_all("[\\(\\)\\[\\]]") |> str_replace(",", "_")) |>
-  select(run_id, age_group)
+  mutate(age_interval = cut(age, include.lowest = TRUE, right = FALSE,
+                            breaks = seq(min_age, max_age, length.out = 3)),
+         age_group = age_interval |> as.character() |>
+           str_remove_all("[\\(\\)\\[\\]]") |> str_replace(",", "_")) |>
+  select(user_id, run_id, age_interval, age_group)
+
+# run_ages |>
+#   group_by(age_interval, age_group) |>
+#   summarise(min_age = min(age), max_age = max(age), n = n())
 ```
 
 ```{r sex}
@@ -92,6 +98,12 @@ runs |>
   count(dataset, source)
 inner_join(sex_demographics, sex_survey, by = "user_id") |>
   count(demographics = sex.x, survey = sex.y)
+```
+
+```{r}
+child_subgroups <- run_ages |>
+  left_join(child_sex, by = "user_id")
+write_rds(child_subgroups, stage_path("01_fetched_data/child_subgroups.rds"))
 ```
 
 ```{r subgroup-data}

@@ -71,6 +71,7 @@ restore <- \(back, local) {
       numeric = as.numeric(x),
       integer = as.integer(x),
       logical = as.logical(x),
+      factor = factor(as.character(x), levels = levels(local[[col]])),
       POSIXct = lubridate::with_tz(as.POSIXct(x), attr(local[[col]], "tzone") %||% ""),
       stop("no restore rule for class ", class(local[[col]])[1]))
   }

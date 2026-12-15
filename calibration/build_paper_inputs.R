@@ -21,6 +21,13 @@
 # tracked), in the layout the paper rebuilds them in:
 #   01_fetched_data/run_exclusions.rds, runs_filtered_trials.rds,
 #     task_data_nested.rds                  stage1b's, unchanged
+#   01_fetched_data/child_subgroups.rds     runs' age group and sex, from
+#                                           02_subgroup_invariance.qmd
+#   01_fetched_data/item_counts.rds         items administered and maximum
+#                                           trials per task, for the paper's
+#                                           item count table
+#   01_fetched_data/item_exclusions.rds     excluded items, by reason and
+#                                           scope, for the item screening text
 #   02_scoring_outputs/scores/registry_scores.rds
 #                                           the selected models' scores only
 #   02_scoring_outputs/mod_stats.rds        N1's, with the selected multigroup
@@ -60,7 +67,8 @@ out_path <- \(...) {
 
 # fetched data -------------------------------------------------------------
 
-fetched <- c("run_exclusions.rds", "runs_filtered_trials.rds", "task_data_nested.rds")
+fetched <- c("run_exclusions.rds", "runs_filtered_trials.rds", "task_data_nested.rds",
+             "child_subgroups.rds")
 walk(fetched, \(f) file.copy(file.path(data_dir, f), out_path("01_fetched_data", f), overwrite = TRUE))
 task_data_nested <- read_rds(file.path(data_dir, "task_data_nested.rds"))
 runs_filtered_trials <- read_rds(file.path(data_dir, "runs_filtered_trials.rds"))
@@ -100,6 +108,15 @@ model_runs <- best |>
   mutate(run_id = map(mod_rec, \(r) r@runs)) |>
   select(task, subset, run_id) |>
   unnest(run_id)
+# runs that the scoring prep excluded as buggy after the models were fit (the
+# glitched Memory run, 2026-12-14) are no longer scored; the models keep them,
+# since refitting for one run wouldn't change them meaningfully
+excluded_since_fit <- read_rds(file.path(data_dir, "run_exclusions.rds")) |>
+  filter(ex_buggy) |>
+  pull(run_id)
+message("models' runs excluded since the fit, not scored: ",
+        sum(model_runs$run_id %in% excluded_since_fit))
+model_runs <- model_runs |> filter(!run_id %in% excluded_since_fit)
 
 scores <- best |>
   mutate(scores = pmap(list(task, model_set, subset, itemtype, nfact, invariance, mod_rec),
@@ -162,26 +179,17 @@ stopifnot("a selected model's reliability wasn't replaced" =
 write_rds(mod_stats, out_path("02_scoring_outputs/mod_stats.rds"), compress = "gz")
 
 # reliability by age group and sex (decided 2026-12-02): empirical reliability
-# of the scores above within each subgroup. Age groups and sex as in
-# 02_score_data/01_fit_irt/02_subgroup_invariance.qmd, which tests invariance
-# across them: runs aged 5 to 13, split at 9; sex from the sites' demographic
-# files, then the caregiver survey (stage1b's child_sex.rds, 2,080 of D1's
-# 2,810 children). Multigroup models' scores share a scale across
-# datasets, so their reliability pools the datasets; by-language models' scales
-# differ by language, so theirs is the run-weighted mean of each language's
-# reliability
-min_age <- 5
-max_age <- 13
-run_ages <- runs_filtered_trials |>
-  filter(!is.na(age), age >= min_age, age <= max_age) |>
-  mutate(age_group = cut(age, include.lowest = TRUE, breaks = seq(min_age, max_age, length.out = 3)) |>
-           as.character() |> str_remove_all("[\\(\\)\\[\\]]") |> str_replace(",", "_")) |>
-  select(run_id, user_id, age_group)
-sex <- read_rds(file.path(data_dir, "child_sex.rds")) |> select(user_id, sex)
+# of the scores above within each subgroup. Age groups and sex from
+# 02_score_data/01_fit_irt/02_subgroup_invariance.qmd (stage1b's
+# child_subgroups.rds), which tests invariance across them: runs aged 5 to 13,
+# split at 9; sex from the sites' demographic files, then the caregiver survey.
+# Multigroup models' scores share a scale across datasets, so their reliability
+# pools the datasets; by-language models' scales differ by language, so theirs
+# is the run-weighted mean of each language's reliability
+child_subgroups <- read_rds(file.path(data_dir, "child_subgroups.rds"))
 subgroups <- bind_rows(
-  run_ages |> transmute(run_id, group_var = "age_group", group = age_group),
-  runs_filtered_trials |> distinct(run_id, user_id) |> inner_join(sex, by = "user_id") |>
-    transmute(run_id, group_var = "sex", group = sex))
+  child_subgroups |> transmute(run_id, group_var = "age_group", group = age_group),
+  child_subgroups |> filter(!is.na(sex)) |> transmute(run_id, group_var = "sex", group = sex))
 
 subgroup_rxx <- scores |>
   inner_join(subgroups, by = "run_id", relationship = "many-to-many") |>
@@ -229,6 +237,88 @@ scores_mefs <- read_csv(here("02_scoring_outputs/mefs_data/LEVANTE_20250403_1132
   mutate(item_task = "mefs", run_id = user_id, language = "en", adaptive = FALSE) |>
   inner_join(user_ages, by = "user_id")
 write_rds(scores_mefs, out_path("02_scoring_outputs/scores/scores_mefs.rds"))
+
+# items administered (decided 2026-12-11) -----------------------------------
+
+# The paper's item count table: how many distinct items children were shown in
+# the pilot data, before any filtering (the counterpart of an item bank
+# size; the deployed banks changed too much over the pilots to count from).
+# Counted from stage1b's trial_data.rds, i.e. every test trial with an item id in
+# the pilot datasets, before any filtering: no run exclusions (incomplete,
+# buggy, duplicate, ...), RT filters, recoding or item exclusions. The unit
+# depends on the task:
+# - Math, Pattern Matching, Sentence Understanding, Vocabulary: item_uids, one
+#   stimulus each (Vocabulary's words are the same items in every language);
+# - Shape Rotation: stimulus images (shape x mirror direction x angle), from
+#   item_original; an IRT item pools mirror images and equivalent angles;
+# - Same & Different: card displays, from item_id_original without its pick
+#   suffix (-first, -second, ...); only runs that record item_id_original
+#   count, since earlier ones (most of mpieva-de's) don't;
+# - Stories: questions, as story-level item_uids built from trial_data the way
+#   levantemodels' recode_tom() does (trial_data's own uids are generic across
+#   stories);
+# - Hearts & Flowers, Memory: none, since trials vary only in stimulus type and
+#   position (H&F) or sequence direction, grid and length (Memory).
+trial_data <- read_rds(file.path(data_dir, "trial_data.rds")) |>
+  mutate(item_uid = as.character(item_uid))
+n_uids <- \(t) n_distinct(na.omit(trial_data$item_uid[trial_data$item_task == t]))
+mrot_images <- trial_data |>
+  filter(item_task == "mrot", !is.na(item_uid)) |>
+  mutate(image = str_to_lower(str_remove_all(item_original, "[-_ ]"))) |>
+  pull(image)
+sds_displays <- trial_data |>
+  filter(item_task == "sds", !is.na(item_uid), !is.na(item_id_original)) |>
+  mutate(display = str_remove(item_id_original, "-(first|second|third|fourth)$")) |>
+  pull(display)
+tom_questions <- trial_data |>
+  filter(item_task == "tom", !is.na(item_uid)) |>
+  mutate(story = str_extract(item_original, "^[0-9]+"),
+         question = glue::glue("{item_task}_story{story}_{item_group}_{item}")) |>
+  pull(question) |>
+  as.character()
+# longest administration per task, from the same unfiltered trials, which
+# corresponds to the full fixed-length form. One Memory run from an early beta
+# version (1.0.0-beta.21, mpieva-de, 2024-10-16) has 83 trials, presenting one
+# sequence length 14 times; a software glitch, so it's left out (the next
+# longest run has 42)
+max_trials <- trial_data |>
+  filter(run_id != "wJUTqzV0rJV88eegyo5r") |>
+  count(item_task, run_id) |>
+  summarise(max_trials = max(n), .by = item_task)
+item_counts <- tribble(
+  ~item_task, ~items,                       ~unit,
+  "math",     n_uids("math"),               "items",
+  "matrix",   n_uids("matrix"),             "items",
+  "trog",     n_uids("trog"),               "items",
+  "vocab",    n_uids("vocab"),              "items",
+  "mrot",     n_distinct(mrot_images),      "stimulus images",
+  "sds",      n_distinct(sds_displays),     "card displays",
+  "tom",      n_distinct(tom_questions),    "questions",
+  "hf",       NA_integer_,                  NA_character_,
+  "mg",       NA_integer_,                  NA_character_
+) |>
+  left_join(max_trials, by = "item_task")
+write_rds(item_counts, out_path("01_fetched_data/item_counts.rds"))
+
+# item exclusions --------------------------------------------------------------
+
+# one row per excluded core-task item that removed any trials in the scoring
+# prep (exclusion_matches.csv), for the paper's description of item screening:
+# whether it was excluded for sparsity (fewer than 100 responses; the local
+# Memory exclusions) or for poor functioning, and whether it was excluded
+# wherever administered (no trials left in the scored data) or only for some
+# datasets or languages
+scored_uids <- task_data_nested |> unnest(data) |> distinct(item_uid) |> pull()
+item_exclusions <- read_csv(here("calibration/stage1b/exclusion_matches.csv"),
+                            show_col_types = FALSE) |>
+  filter(removes > 0) |>
+  mutate(item_task = str_extract(item_uid, "^[a-z]+")) |>
+  filter(item_task %in% item_counts$item_task) |>
+  summarise(reason = if_else(any(str_detect(reason, "fewer than 100 responses")),
+                             "sparse", "performance"),
+            .by = c(item_task, item_uid)) |>
+  mutate(scope = if_else(item_uid %in% scored_uids, "partial", "all"))
+write_rds(item_exclusions, out_path("01_fetched_data/item_exclusions.rds"))
 
 # manifest -----------------------------------------------------------------
 
