@@ -42,6 +42,9 @@ Several people and their Claude sessions work in this repo.
   `manifest.yml`, `01_fetched_data/`, `02_scoring_outputs/`, `metrics/`. Data
   and registries are gitignored; config, manifests and metrics are committed.
   Adding groups: `CALIB_STAGE=stage2a_added Rscript calibration/add_groups.R`;
+  adding items (CAT parameters): `CALIB_STAGE=stage2b_items Rscript
+  calibration/add_items.R`, with the stage's levantemodels first in `R_LIBS`
+  (`stages.R`);
   metrics: `Rscript 03_summaries/calibration/metrics.R <stage>`.
 - Before refitting a stage in place, move it to
   `calibration/archive_<stage>_<YYYYMMDD>/` (gitignored).

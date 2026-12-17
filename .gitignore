@@ -38,3 +38,6 @@ calibration/paper_inputs/02_scoring_outputs
 
 scratch/
 roar/
+
+# levantemodels builds pinned by a stage, installed outside renv (stages.R)
+calibration/lib/

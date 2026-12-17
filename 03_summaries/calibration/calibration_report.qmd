@@ -270,12 +270,84 @@ if (has_added) {
     filter(off > n1_max + dif_margin) |>
     arrange(task, -off)
 }
+
+# A3: A2 with parameters for the items it lacks, estimated from D3r with every
+# A2 parameter fixed (calibration/add_items.R), for the CAT. The CAT reads each
+# item's difficulty (-d / a1) and discrimination (a1), and takes its guessing
+# floor from the item's chance level (core-tasks#450)
+cat_stage <- "stage2b_items"
+has_cat <- file.exists(here("calibration", cat_stage, "added_items.csv"))
+if (has_cat) {
+  read_cat <- \(file) read_csv(here("calibration", cat_stage, file), show_col_types = FALSE)
+  cat_manifest <- read_yaml(here("calibration", cat_stage, "manifest.yml"))
+  model_key <- c("task", "model_set", "subset", "itemtype", "nfact", "invariance")
+  # each selected model's item parameters (scalar models share them across groups)
+  selected_items <- \(s) {
+    out <- here("calibration", s, "02_scoring_outputs")
+    read_rds(file.path(out, "all_coefs.rds")) |>
+      semi_join(read_rds(file.path(out, "mods_best.rds")), by = model_key) |>
+      summarise(itemtype = first(itemtype), a1 = first(a1), d = first(d),
+                difficulty = first(difficulty), n_responses = sum(n_responses),
+                .by = c(task, subset, item))
+  }
+  r0_items <- selected_items("stage0")
+  a2_items <- selected_items(added_stage)
+  a3_items <- selected_items(cat_stage)
+  cat_added <- read_cat("added_items.csv")
+  cat_no_var <- read_cat("no_var_items.csv")
+  cat_groups <- read_cat("added_groups.csv")
+  # A3 must keep every A2 parameter
+  a2_moved <- a2_items |>
+    inner_join(a3_items, by = c("task", "subset", "item"), suffix = c("", "_a3")) |>
+    summarise(n = n(), max_diff = max(abs(c(d - d_a3, a1 - a1_a3))))
+  stopifnot(nrow(anti_join(a2_items, a3_items, by = c("task", "subset", "item"))) == 0)
+  # every item that has parameters in R0 (the released v2_4, which the CAT
+  # corpus holds now) or in A3, and what happens to it
+  cat_status_levels <- c("kept", "new in N1", "new in A3", "dropped")
+  cat_items <- full_join(r0_items |> select(task, subset, item, difficulty_r0 = difficulty, a1_r0 = a1,
+                                            itemtype_r0 = itemtype),
+                         a3_items |> select(task, subset, item, difficulty, a1, itemtype, n_responses),
+                         by = c("task", "subset", "item")) |>
+    left_join(cat_added |> distinct(task, subset, item = item_uid) |> mutate(added = TRUE),
+              by = c("task", "subset", "item")) |>
+    mutate(status = case_when(is.na(difficulty) ~ "dropped",
+                              !is.na(difficulty_r0) ~ "kept",
+                              coalesce(added, FALSE) ~ "new in A3",
+                              TRUE ~ "new in N1") |> factor(levels = cat_status_levels),
+           label = if_else(subset == "all_items", task_labels[task], glue("{task_labels[task]} ({subset})")),
+           task = factor(task_labels[task], levels = task_labels[task_order])) |>
+    arrange(task, subset) |>
+    mutate(label = fct_inorder(label))
+  cat_summary <- cat_items |>
+    mutate(shift = difficulty - difficulty_r0, is_kept = status == "kept") |>
+    summarise(r0 = sum(!is.na(difficulty_r0)), a3 = sum(!is.na(difficulty)),
+              kept = sum(status == "kept"), new_n1 = sum(status == "new in N1"),
+              new_a3 = sum(status == "new in A3"), dropped = sum(status == "dropped"),
+              r = cor(difficulty[status == "kept"], difficulty_r0[status == "kept"]),
+              mean_shift = mean(shift[status == "kept"]),
+              rel_shift = median(abs(shift[status == "kept"] - mean_shift)),
+              moved = sum(abs(shift[status == "kept"] - mean_shift) > 0.5),
+              # discriminations of the kept items, where both models estimate them
+              r_a = if (sum(is_kept) > 2 && sd(a1_r0[is_kept]) > 0 && sd(a1[is_kept]) > 0) cor(a1[is_kept], a1_r0[is_kept]) else NA,
+              model_r0 = first(na.omit(itemtype_r0)), model_a3 = first(na.omit(itemtype)),
+              min_r0 = min(difficulty_r0, na.rm = TRUE), max_r0 = max(difficulty_r0, na.rm = TRUE),
+              min_a3 = min(difficulty, na.rm = TRUE), max_a3 = max(difficulty, na.rm = TRUE),
+              .by = c(task, label)) |>
+    mutate(type_changed = !is.na(model_r0) & model_r0 != model_a3,
+           model = if_else(is.na(model_r0) | !type_changed, itemtype_labels[model_a3],
+                           glue("{itemtype_labels[model_r0]} → {itemtype_labels[model_a3]}")))
+  cat_totals <- cat_summary |> summarise(across(c(r0, a3, kept, new_n1, new_a3, dropped), sum))
+  # A3's scores against A2's: they differ only for runs that answered a new item
+  cat_vs_a2 <- read_stage_metric(cat_stage, "change_scores")
+  if (!is.null(cat_vs_a2)) cat_vs_a2 <- cat_vs_a2 |> filter(vs == "A2", dataset == "all") |> label_rows()
+}
 ```
 
 **Question.** Should the IRT models for the LEVANTE tasks be recalibrated with the
 new pipeline and the data collected since the last calibration, and what would
-releasing the new models change? This report covers the four pilot datasets, and
-adding the other sites' datasets to the new models without refitting them (A2).
+releasing the new models change? This report covers the four pilot datasets,
+adding the other sites' datasets to the new models without refitting them (A2),
+and adding parameters for the items A2 lacks, for the CATs (A3).
 
 ## Setup
 
@@ -302,6 +374,7 @@ the other sites:
 | **N0** | D0 | the new pipeline (levantemodels `r str_sub(manifests[["stage1a"]]$packages$levantemodels, 1, 7)`) |
 | **N1** | D1 | the new pipeline |
 | **A2** | `r if (has_added) a2_base else "N1"`, plus D2 | `r if (has_added) a2_base else "N1"`'s models, with each D2 dataset of at least 100 runs added as a group: its latent mean and variance are estimated, with every item parameter and every pilot dataset's distribution fixed |
+| **A3** | A2, plus D3r | A2's models, with parameters for the items A2 lacks (mostly young children's) estimated from D3r, every A2 parameter fixed; for the CATs |
 
 **What the new pipeline changes** (the R0 vs N0 contrast):
 
@@ -395,6 +468,21 @@ timed trials with the v1 items, as production does.
   that keep their model type (most:
   `r data_shift |> slice_max(median_abs_rel_shift, n = 1) |> pull(label)`,
   `r f2(max(data_shift$median_abs_rel_shift))`) (@fig-item-shifts).
+- **The release gives the CATs parameters for
+  `r if (has_cat) fmt_n(cat_totals$a3 - cat_totals$r0) else ""` more items, and
+  the items they already have mostly shift with the scale's origin.** A3 has
+  parameters for `r if (has_cat) fmt_n(cat_totals$a3) else ""` items, against
+  `r if (has_cat) fmt_n(cat_totals$r0) else ""` in the corpus now (R0). N1 adds
+  `r if (has_cat) cat_totals$new_n1 else ""` (most of them German ROAR-Word, newly
+  scored). A3 estimates `r if (has_cat) cat_totals$new_a3 else ""` items that A2 lacks,
+  mostly young children's, which reach down to a difficulty of
+  `r if (has_cat) f2(min(cat_added$difficulty)) else ""`
+  (`r if (has_cat) cat_added |> count(task) |> mutate(t = glue("{n} {task_labels[task]}")) |> pull(t) |> glue_collapse(", ", last = " and ") else ""`).
+  `r if (has_cat) cat_totals$dropped else ""` items, all now excluded, lose their
+  parameters. Relative to their task's mean shift, kept items move by a median of
+  `r if (has_cat) f2(median(cat_summary$rel_shift, na.rm = TRUE)) else ""` logits; most in
+  `r if (has_cat) cat_summary |> filter(!is.na(rel_shift)) |> slice_max(rel_shift, n = 3) |> mutate(t = glue("{label} ({f2(rel_shift)})")) |> pull(t) |> glue_collapse(", ", last = " and ") else ""`
+  (@tbl-cat-summary).
 - **All `r nrow(new_fits)` new-pipeline models converged**, with finite
   likelihoods for `r sum(new_fits$finite)`.
 
@@ -1340,6 +1428,147 @@ read_added("skipped_groups.csv") |>
   kable()
 ```
 
+## Item parameters for the CAT (A3)
+
+The computerized adaptive tests (CATs) choose items and estimate ability from
+each item's difficulty (−d/a) and discrimination (a), read from the item
+corpus, with the item's chance level as its guessing floor (core-tasks#450).
+For a Rasch item the discrimination is 1. The corpus now holds the released
+v2_4 parameters (R0). The release replaces them with A3's, from two sources:
+
+- **A2's parameters (= N1's)** for every item in the pilot data;
+- **new parameters for the items A2 lacks,** mostly the downward extension and
+  early-numeracy items given to young children. They are estimated from D3r
+  (every D3 dataset at its 2026-12-15 version, plus Tübingen) with every A2 item
+  and group parameter fixed (fixed item parameter calibration;
+  `calibration/add_items.R`, levantemodels #50). The new items are
+  parameterized as their models' items (Rasch, 2PL, or Same and Different's
+  2PL with one slope per class of items), with guessing floors at chance and
+  the calibration's priors.
+
+Because nothing in A2 is refit, A3 keeps A2's scale: its
+`r if (has_cat) fmt_n(a2_moved$n) else ""` A2 item parameters are unchanged (largest difference
+`r if (has_cat) format(signif(a2_moved$max_diff, 1)) else ""`). A3 scores the same as A2, except for
+runs that answered a new item: on D0 and D1 the scores barely move, but young
+children's scores can change a lot, since A2 scored them from few items
+(@tbl-cat-scores). Every new item whose responses vary is estimated, however
+few its responses: those answered by few children get estimates close to the
+prior, with large standard errors (@tbl-cat-added). The new items fill the easy end of Pattern Matching, where the corpus had only
+`r if (has_cat) sum(cat_items$difficulty_r0 < -2 & cat_items$task == task_labels[["matrix"]], na.rm = TRUE) else ""`
+items below −2, and extend Math's (@fig-cat-difficulties).
+
+```{r}
+#| eval: !expr has_cat
+#| label: tbl-cat-summary
+#| tbl-cap: !expr glue("Items with parameters in R0 (the corpus now) and A3, by task. Kept items are in both; new items were added in N1 (e.g. Hearts and Flowers v2, German ROAR-Word) or estimated in A3; dropped items are in R0 but not in A3, and all {cat_totals$dropped} are excluded in the new pipeline (exclusions v4_3 or the local exclusions). For the kept items, the correlation of difficulties, the mean shift (mostly the scale's origin moving), and the median absolute shift relative to the mean, with the number of items moving more than 0.5 logits relative to it, and the correlation of discriminations where both models estimate them. Where the model type changes, difficulties are in different units and discriminations change between estimated and 1.")
+cat_summary |>
+  transmute(Task = label, Model = model, R0 = r0, A3 = a3, Kept = kept, `New in N1` = new_n1, `New in A3` = new_a3,
+            Dropped = dropped,
+            `r (difficulty)` = if_else(kept > 2, sprintf("%.2f", r), "–"),
+            `Mean shift` = if_else(kept > 0, f2(mean_shift), "–"),
+            `Median relative shift` = if_else(kept > 0, f2(rel_shift), "–"),
+            `Moving > 0.5` = if_else(kept > 0, as.character(moved), "–"),
+            `r (discrimination)` = if_else(is.na(r_a), "–", sprintf("%.2f", r_a)),
+            `Range R0` = if_else(r0 > 0, glue("{sprintf('%.1f', min_r0)} to {sprintf('%.1f', max_r0)}"), "–"),
+            `Range A3` = glue("{sprintf('%.1f', min_a3)} to {sprintf('%.1f', max_a3)}")) |>
+  kable()
+```
+
+```{r}
+#| eval: !expr has_cat
+#| label: fig-cat-difficulties
+#| fig-cap: "Item difficulties in the CAT corpus now (R0) and after the release (A3), by task (by-language tasks per language). Each point is an item; items new since R0 and items dropped are coloured. Difficulty is −d/a, as the CAT reads it."
+#| fig-width: 10
+#| fig-height: 9
+cat_status_pal <- c(kept = "grey65", `new in N1` = "#377EB8", `new in A3` = "#E66101", dropped = "#984EA3")
+bind_rows(
+  cat_items |> filter(!is.na(difficulty_r0)) |> transmute(label, status, calibration = "R0", difficulty = difficulty_r0),
+  cat_items |> filter(!is.na(difficulty)) |> transmute(label, status, calibration = "A3", difficulty)) |>
+  mutate(calibration = factor(calibration, levels = c("A3", "R0"))) |>
+  arrange(desc(status == "kept")) |>
+  ggplot(aes(difficulty, calibration, colour = status)) +
+  geom_point(position = position_jitter(height = .15, width = 0, seed = 1), alpha = .6, size = 1.3) +
+  facet_wrap(vars(label), ncol = 3) +
+  scale_colour_manual(values = cat_status_pal, drop = FALSE, name = NULL) +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
+  labs(x = "Difficulty (logits)", y = NULL) +
+  theme(legend.position = "bottom", strip.text = element_text(face = "bold", size = 9))
+```
+
+```{r}
+#| eval: !expr has_cat
+#| label: tbl-cat-added
+#| tbl-cap: "Items estimated in A3, with difficulty (posterior SD), discrimination (1 for Rasch items), guessing floor, and responses, on A2's scale."
+cat_added |>
+  arrange(match(task, task_order), subset, difficulty) |>
+  transmute(Task = if_else(subset == "all_items", task_labels[task], glue("{task_labels[task]} ({subset})")),
+            Item = item_uid, Difficulty = glue("{f2(difficulty)} ({f2(difficulty_se)})"),
+            Discrimination = f2(a1), Floor = f2(g), Responses = fmt_n(n_responses), Runs = fmt_n(n_runs)) |>
+  kable()
+```
+
+The young children who answered the new items are much weaker than the pilot
+samples, so the datasets that contribute enough of them get their own latent
+mean and variance, estimated with the new items. The smaller ones are pooled, and
+a pooled group of fewer than `r if (has_cat) cat_manifest$min_runs else ""` runs is fixed at the pilots' pooled
+prior. These distributions only anchor the new items; scoring keeps the pooled prior.
+
+```{r}
+#| eval: !expr has_cat
+#| label: tbl-cat-groups
+#| tbl-cap: "Groups estimated with the new items, with runs, model items answered, and latent mean and variance (SE) on A2's scale (Leipzig: N(0, 1))."
+cat_groups |>
+  transmute(Task = task_labels[task], Dataset = dataset_name(group), Runs = n_runs, Items = n_items,
+            Mean = glue("{f2(mean)} ({f2(mean_se)})"), Variance = glue("{f2(var)} ({f2(var_se)})")) |>
+  kable()
+```
+
+```{r}
+#| eval: !expr has_cat
+#| label: tbl-cat-not-estimated
+#| tbl-cap: "Items without parameters in A3 that D3r children answered: their responses all have one value (everyone right or everyone wrong), so they can't be estimated. Items no child in D3r answered aren't listed."
+cat_no_var |>
+  transmute(task, subset, why = if_else(value == 1, "everyone right", "everyone wrong"), item_uid, n_responses) |>
+  summarise(Items = n(), Responses = glue("{min(n_responses)}–{max(n_responses)}"),
+            Examples = paste(head(item_uid[order(-n_responses)], 3), collapse = ", "),
+            .by = c(task, subset, why)) |>
+  transmute(Task = if_else(subset == "all_items", task_labels[task], glue("{task_labels[task]} ({subset})")),
+            Reason = why, Items, Responses, Examples) |>
+  arrange(Task, Reason) |>
+  kable()
+```
+
+```{r}
+#| eval: !expr has_cat && !is.null(cat_vs_a2)
+#| label: tbl-cat-scores
+#| tbl-cap: "Scores under A3 against A2 (both under the pooled prior), for the tasks with new items: on D0 and D1, all four datasets pooled; on D3r, each dataset whose scores change (r < .99). Only runs that answered a new item can change."
+cat_d3r_shift <- read_csv(here("calibration", cat_stage, "metrics", "added_groups_shift.csv"),
+                          show_col_types = FALSE) |>
+  filter(r < .99) |>
+  mutate(data = glue("D3r: {dataset_name(dataset)}"), dataset = NULL) |>
+  label_rows()
+bind_rows(cat_vs_a2 |> mutate(data = as.character(data)), cat_d3r_shift) |>
+  filter(task %in% unique(cat_items$task[cat_items$status == "new in A3"])) |>
+  transmute(Task = task, Data = data, Runs = fmt_n(n), r = f3(r), `Mean change` = f3(mean_shift),
+            `SD ratio` = f3(sd_ratio)) |>
+  arrange(Task, Data) |>
+  kable()
+```
+
+::: {.callout-note collapse="true"}
+## Items dropped from the corpus
+
+```{r}
+#| eval: !expr has_cat
+#| label: tbl-cat-dropped
+#| tbl-cap: "Items with parameters in R0 but not in A3, with their R0 difficulty. Each is excluded in the new pipeline (in some languages, for by-language tasks)."
+cat_items |>
+  filter(status == "dropped") |>
+  transmute(Task = label, Item = item, `R0 difficulty` = f2(difficulty_r0)) |>
+  kable()
+```
+:::
+
 ## Appendix: data and scale
 
 ::: {.callout-note collapse="true"}
@@ -1440,6 +1669,14 @@ read_metric("item_health") |>
 :::
 
 ## Revision history
+
+- **2026-12-17 (CAT item parameters).** New section on A3, A2 with parameters
+  for the items it lacks (downward extension and early-numeracy items) estimated
+  from D3r with every A2 parameter fixed, and on how the CAT corpus's
+  parameters change from R0 to A3, task by task. Every new item whose
+  responses vary is estimated, `matrix_downex_item15` is recoded, and, since
+  the CAT is now 3PL (core-tasks#450), the table shows model types and
+  discriminations.
 
 - **2026-12-15 (A2 on N1).** A2 rebuilt on N1 instead of N1L, and N1L, retired
   with linking on 2026-12-03, dropped from the comparisons: `r latest` is now

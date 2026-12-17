@@ -76,6 +76,15 @@ d3_1215 <- list(
   # new since D3 was defined
   list(name = "beta_tubingen_de_main_raw:015h",         version = "v1_3"))
 
+# levantemodels with add_items_*() (#50) and matrix_downex_item15's recoded
+# answer, for the stages that need them. The other stages stay on e8e6561, the
+# renv library's version, so this build is installed outside renv (gitignored)
+# and put first on the library path when running those stages:
+#   remotes::install_github("levante-framework/levantemodels@055afdb",
+#                           lib = "calibration/lib/levantemodels-055afdb", dependencies = FALSE)
+#   R_LIBS="calibration/lib/levantemodels-055afdb:<renv library>" CALIB_STAGE=...
+levantemodels_055afdb <- "055afdb3462ffdbd5bc90f4c5cf5b879af2adeb6"
+
 # item exclusions not yet in the upstream exclusions table, applied in every
 # refit stage on top of exclusions_version
 local_exclusions <- "calibration/exclusions_local.csv"
@@ -94,8 +103,11 @@ stages <- list(
                  local_exclusions = local_exclusions),
   # D3 at its 2026-12-15 versions (fetched and prepped; see CALIBRATION_PLAN.md,
   # "Item parameters for the CAT")
+  # Prepped on levantemodels 055afdb (levantemodels_055afdb), whose processing
+  # differs from e8e6561's only in recoding matrix_downex_item15's answer
   stage2b_1215 = list(dataset_spec = d3_1215, exclusions_version = "v4_3",
-                      local_exclusions = local_exclusions),
+                      local_exclusions = local_exclusions,
+                      packages = c(levantemodels = levantemodels_055afdb)),
   # N1L: N1's selected models carried onto R0's scale with linking.R's
   # constants (no refit), built by calibration/link_scale.R. Retired 2026-12-03
   stage1b_linked = list(base_stage = "stage1b", link_to = "stage0"),
@@ -107,8 +119,23 @@ stages <- list(
   # younger-sibling datasets, until a stage for younger children (decided
   # 2026-11-24)
   stage2a_added = list(base_stage = "stage1b", data_stage = "stage2a", min_runs = 100,
-                       exclude_groups = "_intl_ys$")
+                       exclude_groups = "_intl_ys$"),
+  # A3: A2 with parameters for the items it lacks (downex and young children's
+  # items, for the CAT), estimated from D3r with every A2 item and group
+  # parameter fixed (no refit), built by calibration/add_items.R
+  # (add_items_multigroup() and add_items_pooled(), levantemodels #50), with
+  # the calibration's priors (irt_priors). Every new item that has more than
+  # one response value is estimated
+  stage2b_items = list(base_stage = "stage2a_added", data_stage = "stage2b_1215",
+                       min_runs = 100,
+                       # data_stage's prep, on 055afdb, counts as base_stage's
+                       # pipeline (e8e6561): it differs only for an item A2 lacks
+                       same_pipeline = levantemodels_055afdb,
+                       packages = c(levantemodels = levantemodels_055afdb))
 )
+
+# priors on item parameters in every fit (mirt PRIOR terms: type, mean, SD)
+irt_priors <- list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3))
 
 # package versions every stage must run with (a stage's `packages` overrides them)
 expected_packages <- c(

@@ -47,8 +47,9 @@ models_pooled <- tribble(
        1,   "2PL"
 )
 
-# define priors (list where names are parameter names and values are vectors with priorType, val1, val2)
-priors <- list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3))
+# priors (list where names are parameter names and values are vectors with
+# priorType, val1, val2), shared with calibration/add_items.R
+priors <- irt_priors
 ```
 
 ```{r}

@@ -32,7 +32,10 @@ runs_coded <- run_data |>
          # 2024-10-16) presents one sequence length 14 times (83 trials; the
          # longest other run has 42), a software glitch
          bug_mg_glitch = run_id == "wJUTqzV0rJV88eegyo5r",
-         ex_buggy = bug_v19 | bug_sds | bug_mg_glitch) |>
+         # one ROAR-Word run labelled de-DE (mpieva-de, 1.12.11, 2025-11-04)
+         # served the 120 English items and no German ones
+         bug_swr_english = run_id == "u5MZUov0LEanWlfsfFAv",
+         ex_buggy = bug_v19 | bug_sds | bug_mg_glitch | bug_swr_english) |>
   select(-starts_with("bug_")) |>
   mutate(included_1 = !ex_empty & !ex_no_item_uid & !ex_buggy &
            !ex_incomplete & !ex_straightlining & !ex_few_trials)

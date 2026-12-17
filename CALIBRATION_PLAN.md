@@ -1,6 +1,6 @@
 # Recalibration plan
 
-Last updated 2026-12-15. Started 2026-11-10.
+Last updated 2026-12-17. Started 2026-11-10.
 
 This recalibration refits the LEVANTE IRT models with:
 - data collected since the last calibration;
@@ -33,12 +33,21 @@ in `archive_stage2a_added_20261215`). The candidate scores
 score every dataset under the pooled prior; the pilot datasets' scores equal
 the tasks paper's (inputs v3.5).
 
+**CAT item parameters:** A3 (`stage2b_items`, 2026-12-17) is A2 plus 44 items
+A2 lacks (11 Math, 21 Matrix, 10 ROAR-Word en-US, 1 SDS, 1 Vocabulary de-DE),
+estimated from D3r with every A2 parameter fixed. D3r and A3 run on
+levantemodels 055afdb (#50 merged, plus `matrix_downex_item15`'s recoded
+answer), installed outside renv. The report's
+"Item parameters for the CAT (A3)" compares the corpus's R0 parameters with
+A3's, task by task. See "Item parameters for the CAT".
+
 **Next:**
-0. **Item parameters for the CAT** (priority from 2026-12-15): add the items
-   A2 lacks, including downex items, on A2's scale with every existing
-   parameter fixed. D3 refreshed as `stage2b_1215`; next is the estimation
-   (see "Item parameters for the CAT").
+0. **CAT parameters to the corpus** (Release, step 4), once A3 is chosen.
 1. **Open decisions:**
+   - release A3 instead of A2 as v2_5 (recommended). The CAT's parameters are
+     extracted from the released registry's models, so the new items reach
+     the corpus only if A3's models are released. A3 scores the same as A2
+     except for runs that answered a new item;
    - how to score vocabulary in languages with no model yet (es-AR, en-GB,
      es-PE, nl-NL; 1,478 runs in D2). The option on the table is the nearest
      locale's model (es-AR → es-CO, en-GB → en-US);
@@ -52,12 +61,17 @@ the tasks paper's (inputs v3.5).
 Known discrepancies:
 - one glitched Memory run (1.0.0-beta.21, 83 trials) is now excluded in the
   scoring prep as buggy, but N1 was fit with it and wasn't refit;
+- the English ROAR-Word run labelled de-DE is excluded as buggy since
+  2026-12-17; only D3r was re-prepped with it. D1's and D2's preps still
+  include it, but it's unscored (no German items), and the paper counts only
+  core tasks' exclusions;
 - since 2026-12-15 the scoring prep counts a run's valid trials after the
   item exclusions (before, runs left with < 10 trials by them were kept).
   In D1 this drops 234 runs (186 Pattern Matching, 47 ToM, 1 TROG) that N1
   was fit with; N1 wasn't refit, and the paper doesn't score them (v3.7).
-  The other stages' scoring prep outputs (A2's candidate scores, D3) predate
-  the fix and still include such runs.
+  A2's data (`stage2a`) and candidate scores predate the fix and still
+  include such runs; D3r's prep was rerun with it on 2026-12-17 (it drops 501
+  Matrix and 91 ToM runs there, none with downex items).
 
 ## Notation
 
@@ -79,6 +93,7 @@ Known discrepancies:
 | N0 | the new pipeline on D0 | `stage1a/` |
 | **N1** | the new pipeline on D1 | `stage1b/` |
 | **A2** | N1 plus D2's datasets as groups, no refit | `stage2a_added/` (data in `stage2a/`) |
+| **A3** | A2 plus parameters for the items it lacks, estimated from D3r, no refit (for the CAT) | `stage2b_items/` (data in `stage2b_1215/`) |
 | N1L | N1 linked to R0's scale. **Retired** | `stage1b_linked/` |
 | N2, N3 | future full refits on D2, D3 | `stage2a/`, `stage2b/` (fetched, not fit) |
 
@@ -274,7 +289,8 @@ in N2 (e.g. partial invariance).
 
 Tracked in `RELEASE_TODO.txt`. In brief:
 1. **Registry and scoring table v2_5:**
-   - release A2 rebuilt on N1, with sanitized records in the public registry
+   - release A3 (A2 with the CAT items; pending the decision under
+     "Status"), with sanitized records in the public registry
      and the full records and fetched data in a non-public Redivis dataset;
    - upload with levante-data-tools `scripts/registry/` (sanitize, upload,
      then update the params and group params);
@@ -287,8 +303,9 @@ Tracked in `RELEASE_TODO.txt`. In brief:
    - decide whether production applies exclusions at all.
 3. **Reprocess** every site with `force_data_refresh.py`, and spot-check
    against the candidate export.
-4. **CAT parameters:** `update_corpus_params.R`, then deploy and promote the
-   corpus. The CAT ignores discrimination (core-tasks#449).
+4. **CAT parameters:** `update_corpus_params.R` (appends v2_5's rows), point
+   the corpus at registry version v2_5, then deploy and promote the corpus. The CAT uses difficulty, discrimination and the
+   corpus chance level (core-tasks#450); set the Math sliders' chance to .15.
 5. **Release note:** the report. It must say that every task's scale changes,
    that SDS's and Stories' models change, and that German ROAR-Word is newly
    scored.
@@ -299,8 +316,9 @@ Decided 2026-12-15: estimate parameters for as many items as possible to
 improve the CATs, including downex items, before a full refit. The new items
 are estimated with every A2 item and group parameter fixed (fixed item
 parameter calibration, as `add_groups_multigroup()` does for groups), so the
-scale doesn't move again after v2_5. The CAT ignores discrimination, so Rasch
-difficulties are enough. A full N3 refit waits for P8.
+scale doesn't move again after v2_5. A full N3 refit waits for P8.
+Since core-tasks#450 (2026-12-02) the CAT uses difficulty, discrimination and
+the item's chance level (3PL), so 2PL items keep their slopes.
 
 **D3r** (`stage2b_1215`, fetched 2026-12-15 on levantemodels e8e6561; 18
 datasets with trials). The downex datasets have no new versions since
@@ -322,13 +340,55 @@ IRT, left out; `scratch/` scripts, not committed):
 **Below-chance screen** (`stage2b_1215/below_chance.csv`, 19 cells): every
 hit outside SRE rises with age (developmental, kept) or is already known
 (Sheffield's fractions), except `matrix_downex_item18`: 0 of 28 in de-DE and
-.16 of 123 in en-US (median age 3.8, chance .25). Check its key with the task
-team before estimating it.
+.16 of 123 in en-US (median age 3.8, chance .25). Its key is correct (task
+team, 2026-12-17): it is too hard for these ages, so it is estimated.
 
-**Next:** a levantemodels function that adds items to a scalar multigroup
-model with every existing parameter fixed, estimating the new items'
-difficulties together with the means and variances of any new groups (the
-young-child datasets carry the new items); then the CAT corpus update.
+**A3** (`stage2b_items`, built 2026-12-17 by `calibration/add_items.R`):
+- **Method:** `add_items_multigroup()` and, for by-language models,
+  `add_items_pooled()` (levantemodels #50). Every A2 item and group parameter
+  is fixed (checked: the 2,817 A2 items' parameters are unchanged). New items
+  are parameterized as their model's (Rasch; 2PL with slope classes for SDS),
+  with floors at chance and the fit's priors (`irt_priors` in `stages.R`,
+  shared with the fit notebook). Runs outside
+  A2's groups that answered a new item form new groups (one per dataset with
+  ≥ 100 such runs, the rest pooled; a pooled group under 100 runs is fixed at
+  the pooled prior), whose means and variances are estimated with the items.
+- **Settings:** every new item whose responses vary is estimated, however few
+  its responses (decided 2026-12-17; a first build required ≥ 100 and held
+  items 15 and 18, archived in `archive_stage2b_items_20261217`).
+  `matrix_downex_item15` was miskeyed: levantemodels 055afdb recodes it
+  (90 responses flip; accuracy .26 → .34), and D3r was re-prepped on it.
+- **Result:** 44 items, all models converged (about 2 min):
+  - Math: 11 early-numeracy items, difficulties −6.1 to −2.8 (SE .11–.22);
+    Sparklab is a new group (488 runs, mean −4.65);
+  - Matrix: 15 downex items, −5.7 to 2.9; item 15 at −1.35 (SE .62), item 18
+    at 2.89 (SE 1.6, mostly the prior). Boston is a new group (125 runs, mean
+    −4.46). Plus 6 set 2/3 items with 2–18 responses (SE 1.1–2.1);
+  - ROAR-Word en-US: 10 words (36–218 responses); SDS: one 4-match item (13
+    responses, its class's slope .69); Vocabulary de-DE: `vocab_word_potato`.
+- **Not estimated** (one response value): 19 Matrix items, 10 German
+  ROAR-Word items (always logged correct, cause unknown; levante-data-meta
+  `KNOWN_ISSUES.md`), 2 Memory, 2 SDS, 1 ROAR-Word en-US. A de-DE run that
+  served the English items (`u5MZUov0LEanWlfsfFAv`) is excluded as buggy in
+  the scoring prep since 2026-12-17; it had added 120 one-response "items".
+- **Corpus change, R0 → A3** (report, "Item parameters for the CAT"): 2,346
+  → 2,861 items with parameters. 2,319 are kept, 498 are new in N1 (440 German
+  ROAR-Word, 14 H&F v2, 14 each Vocabulary and ROAR-Word en-US), 44 are new in
+  A3, and 27 are dropped (all excluded now).
+- **Outputs:** `added_items.csv`, `no_var_items.csv`, `added_groups.csv` and
+  `metrics/`; the registry and `all_coefs.rds` in
+  `02_scoring_outputs/` (gitignored).
+
+**Corpus update:** `update_corpus_params.R` (levante-data-tools) appends the
+release's rows to the Airtable parameters table, each tagged with its
+`model_registry_version`; the corpus specifies which version maps its items to
+parameters. So A3's rows go in alongside R0's, and the CAT switches when the
+corpus is pointed at v2_5. Items without v2_5 rows (the 27 dropped) then have
+no parameters.
+
+**Guessing floors:** the CAT takes an item's floor from its corpus chance
+level, not the model's `g`. They differ for 41 Math slider items (model .15
+since levantemodels #47, corpus .10); the corpus chance should become .15.
 
 ## Next calibration (N2, N3)
 
@@ -359,7 +419,9 @@ On hold until the release. N2 refits on D2, and N3 on D3.
 How to run notebooks and scripts (renv, `CALIB_STAGE`, archiving, caching,
 renders) is in `CLAUDE.md`. Specific to this calibration:
 - **Pins:** levantemodels e8e6561 and mirt b8d16ef (`expected_packages` in
-  `stages.R`, also in `renv.lock`). The rest of `renv.lock` is stale (written
+  `stages.R`, also in `renv.lock`). `stage2b_1215` and `stage2b_items` pin
+  levantemodels 055afdb, installed in `calibration/lib/` and put first in
+  `R_LIBS` (see `stages.R`). The rest of `renv.lock` is stale (written
   under R 4.6.0, lists `rlevante`); a full `renv::snapshot()` is a separate
   cleanup.
 - **Stage config:** `calibration/stages.R` gives each stage its
@@ -379,7 +441,10 @@ renders) is in `CLAUDE.md`. Specific to this calibration:
 3. `metrics.R` for `stage0`, `stage1a` and `stage1b`.
 4. `add_groups.R` and `metrics.R` for `stage2a_added`.
 5. `item_dif.R` and `prior_scoring.R`.
-6. Render the report.
+6. Scoring prep for `stage2b_1215`, then `add_items.R` and `metrics.R` for
+   `stage2b_items` (its levantemodels is in `calibration/lib/`; see
+   `stages.R`).
+7. Render the report.
 
 Archive the stages being replaced first (`calibration/archive_*_<date>`).
 
@@ -476,6 +541,10 @@ production release.
   be rebuilt on N1. Paper inputs v2.3.
 - **2026-12-10 to 12-14:** paper inputs v3.0–v3.5 (subgroups, item counts,
   item exclusions, glitched Memory run).
+- **2026-12-17:** CAT items: A3 built (`add_items.R`); `matrix_downex_item15`
+  recoded (levantemodels 055afdb) and item 18's key confirmed; every new item
+  estimated, without a response minimum; 2PL items keep their slopes, since
+  the CAT is 3PL (core-tasks#450); priors shared with the fit (`irt_priors`).
 - **2026-12-15:** A2 rebuilt on N1 (`base_stage = "stage1b"`). The same 20
   task × dataset groups are added; each group's mean differs from the
   N1L-based A2's by exactly the linking constant (0 for SDS and Stories), and
