@@ -1,3 +1,3 @@
 task,model_set,subset,group,n_runs,n_items,mean,mean_se,var,var_se
 math,multigroup_dataset,all_items,partner_sparklab_us_downex,488,29,-4.652580412426989,0.059097729669054216,1.2515258352932768,0.07579104556226433
-matrix,multigroup_dataset,all_items,pilot_bostonchildrens_us_main,125,41,-4.463295970491815,0.11642485907524427,0.9749912051179956,0.1473589884876076
+matrix,multigroup_dataset,all_items,pilot_bostonchildrens_us_main,125,41,-4.4963589904551045,0.11492394191203986,0.9392384428718036,0.1426021536611117

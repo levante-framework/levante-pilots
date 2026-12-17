@@ -1,6 +1,6 @@
 stage: stage2b_items
 date: '2026-12-17'
-git_sha: 75f7aaf1395de40570ec59a7124e8107d911fa87
+git_sha: 9e44ee6fddb3dbb73e6901ac9be734367880999c
 packages:
   levantemodels: 055afdb3462ffdbd5bc90f4c5cf5b879af2adeb6
   levante: 7675b0fdab0b126f17b000c82a92a110487f4ff4
