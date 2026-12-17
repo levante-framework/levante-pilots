@@ -41,22 +41,48 @@ answer), installed outside renv. The report's
 "Item parameters for the CAT (A3)" compares the corpus's R0 parameters with
 A3's, task by task. See "Item parameters for the CAT".
 
+**Decided 2026-12-17:** A3 is released as v2_5, so that downex runs are
+scored with their items and the CAT gets the new items. Vocabulary in
+languages with no model is scored with the nearest locale's model
+(es-AR and es-PE → es-CO, en-GB → en-US); nl-NL stays unscored until it has
+its own model. N1 is refit on the current scoring prep before anything is
+released, so that the code reproduces N1, A2, A3 and the paper's inputs (see
+"Known discrepancies").
+
+**In progress: N1 refit** (2026-12-17; previous N1 in
+`archive_stage1b_20261217`). Then, in order: A2 on the new N1 (stage2a
+re-prepped; `archive_stage2a_prep_20261217`), A3, metrics, item DIF, the
+report, and paper inputs v3.8.
+
 **Next:**
-0. **CAT parameters to the corpus** (Release, step 4), once A3 is chosen.
-1. **Open decisions:**
-   - release A3 instead of A2 as v2_5 (recommended). The CAT's parameters are
-     extracted from the released registry's models, so the new items reach
-     the corpus only if A3's models are released. A3 scores the same as A2
-     except for runs that answered a new item;
-   - how to score vocabulary in languages with no model yet (es-AR, en-GB,
-     es-PE, nl-NL; 1,478 runs in D2). The option on the table is the nearest
-     locale's model (es-AR → es-CO, en-GB → en-US);
-   - confirm that A2's Math is released despite the added sites'
-     differential item functioning (see "Adding groups").
-2. **Production rollout,** tracked in `RELEASE_TODO.txt` (summary under
-   "Release").
-3. **Later, N2:** a full refit with the other sites included (see "Next
+1. **Repository split** (below), after the refit chain and before the
+   production rollout.
+2. **Production rollout** of A3, tracked in `RELEASE_TODO.txt` (summary under
+   "Release"), including CAT parameters to the corpus (step 4).
+3. **Open:** confirm that Math is released despite the added sites'
+   differential item functioning (see "Adding groups").
+4. **Later, N2:** a full refit with the other sites included (see "Next
    calibration").
+
+**Repository split** (decided 2026-12-17):
+- **levante-pilots** (public) becomes the tasks paper's reference and is
+  frozen once the paper is out: one pipeline, N1 on D1, through to the
+  paper's inputs, with no stage system. Check: a fresh run reproduces
+  `paper_inputs/MD5SUMS`.
+- **A new private repo** takes the stage system (`stages.R`, stage
+  directories, `add_groups.R`, `add_items.R`, metrics, the report, this plan,
+  `RELEASE_TODO.txt`), the production release and later calibrations, made
+  with `git filter-repo` on those paths: `levante-framework/levante-calibration`
+  (created 2026-12-17, empty). Stage data and full registries go to the
+  Redivis dataset `levante_metadata_calibration:0m1q` (created 2026-12-17,
+  no version released; public access: overview only) as files, one version
+  per stage change; git holds code, manifests, metrics and reports.
+- **Exploratory notebooks** (`03_explore_tasks/`, most of `03_summaries/`,
+  `old_prep_process/`, old fit code) leave levante-pilots' main but stay on
+  an `archive/exploratory` branch.
+- First tag the current state of `recalibration-2026-11`. Afterwards update
+  levante-data-meta (`LEVANTE.md`, `ARCHITECTURE.md`), the paper's
+  `inputs.R` comments, and the `release-paper-inputs` skill.
 
 Known discrepancies:
 - one glitched Memory run (1.0.0-beta.21, 83 trials) is now excluded in the
@@ -554,3 +580,8 @@ production release.
   its comparisons. Scoring prep now counts valid trials after the item
   exclusions; paper inputs v3.7 drop the 234 D1 runs this excludes, without
   refitting N1.
+- **2026-12-17 (later):** A3 to be released as v2_5; vocabulary in
+  es-AR and es-PE scored with es-CO's model and en-GB with en-US's; nl-NL
+  unscored until modeled. N1 refit on the current scoring prep, with A2, A3
+  and the paper's inputs rebuilt on it. Repository split: levante-pilots is the paper's frozen reference, and
+  the stage system moves to a new private repo, its data shared on Redivis.
