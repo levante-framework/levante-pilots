@@ -6,10 +6,10 @@ library(rlang)
 library(mirt)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
-regdir <- stage_path("02_scoring_outputs", "model_registry")
+regdir <- output_path("02_scoring_outputs", "model_registry")
 ```
 
 ```{r}
@@ -35,6 +35,6 @@ mod_scores <- mods_coded |>
 #   select(item_task = task, run_id, metric_type, metric_value = ability,
 #          metric_se = se, nfact, itemtype, invariance, model_class, model)
 
-write_rds(mod_scores, stage_path("02_scoring_outputs/scores/registry_scores.rds"),
+write_rds(mod_scores, output_path("02_scoring_outputs/scores/registry_scores.rds"),
           compress = "gz")
 ```

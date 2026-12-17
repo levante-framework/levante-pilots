@@ -1,25 +1,25 @@
-project: 
+project:
   type: default
   render:
-  
-    # fetch data from redivis using levantemodels functions
-    # (saving participants, runs, trials_prelim, trial_data)
+
+    # fetch the D1 datasets from Redivis with levantemodels
+    # (participants, run_data, trials_prelim, trial_data)
     - 01_fetch_data/01_fetch_task_data.qmd
-  
-    # do further analysis-specific data processing
-    # (saving runs_filtered_trials, run_exclusions, task_data_nested)
+
+    # apply exclusions and prepare trials for scoring
+    # (run_exclusions, runs_filtered_trials, task_data_nested, exclusion_matches.csv)
     - 01_fetch_data/02_scoring_prep.qmd
 
-    # fit suite of IRT models
-    # (saving model record objects to model registry)
+    # fit the IRT models (model registry)
     - 02_score_data/01_fit_irt/01_fit_irt_modular.qmd
 
-    # extract fit stats, scores, and item params from model records in registry
-    # (saving mod_stats, mod_scores, all_coefs)
+    # select models; extract fit statistics, scores and item parameters
+    # (mod_selection, mods_best, mod_stats, registry_scores, all_coefs)
     - 02_score_data/02_extract_irt/02_compare_models.qmd
     - 02_score_data/02_extract_irt/03_extract_model_scores.qmd
     - 02_score_data/02_extract_irt/04_extract_model_coefs.qmd
 
-    # not part of the calibration flow (see CALIBRATION_PLAN.md):
-    # 02_score_data/score_general.qmd (non-IRT scores)
-    # 02_score_data/combine_scores.qmd (one score per run, for the tasks paper)
+    # invariance across age group and sex (child_subgroups, subgroup_bic)
+    - 02_score_data/01_fit_irt/02_subgroup_invariance.qmd
+
+# then: Rscript 03_paper_inputs/build_paper_inputs.R (README.md)

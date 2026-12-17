@@ -1,11 +1,11 @@
-# upload the tasks paper's inputs (calibration/build_paper_inputs.R) to the
+# upload the tasks paper's inputs (03_paper_inputs/build_paper_inputs.R) to the
 # access-controlled Redivis dataset levante-paper-tasks, for the paper's
 # co-authors (D1 is under embargo, so the inputs can't go in git)
-# usage: Rscript calibration/upload_paper_inputs.R
+# usage: Rscript 03_paper_inputs/upload_paper_inputs.R
 #
-# Writes the inputs as tables (calibration/paper_inputs_tables.R), plus a
+# Writes the inputs as tables (03_paper_inputs/paper_inputs_tables.R), plus a
 # `schema` table of each column's R class (also kept as
-# calibration/paper_inputs/schema.csv). Each upload replaces every table in a
+# outputs/paper_inputs/schema.csv). Each upload replaces every table in a
 # new version, reads the tables back from Redivis, and releases only if each
 # matches the local one exactly once its columns' classes and row order are
 # restored. The tasks paper (its inputs.R) rebuilds its .rds files from these
@@ -15,10 +15,10 @@ suppressPackageStartupMessages({
   library(tidyverse)
   library(here)
 })
-source(here("calibration/paper_inputs_tables.R"))
+source(here("03_paper_inputs/paper_inputs_tables.R"))
 
 dataset_name <- "levante_paper_tasks:2atc"
-dir <- here("calibration/paper_inputs")
+dir <- here("outputs/paper_inputs")
 objects <- map(paper_files, \(f) read_rds(file.path(dir, f)))
 tables <- paper_tables(objects)
 schema <- paper_schema(tables)
@@ -30,8 +30,8 @@ ds <- org$dataset(dataset_name)
 if (!ds$exists()) {
   ds$create(public_access_level = "none", description = paste(
     "Inputs of the LEVANTE tasks paper (levante-framework/tasks-paper): D1 data",
-    "and N1L scores of the four pilot datasets, from the 2026-11 recalibration.",
-    "Under embargo; made by levante-pilots calibration/upload_paper_inputs.R."))
+    "and N1 scores of the four pilot datasets, from the 2026-11 recalibration.",
+    "Under embargo; made by levante-pilots 03_paper_inputs/upload_paper_inputs.R."))
   message("created ", dataset_name, " (no public access); grant co-authors access on Redivis")
 }
 

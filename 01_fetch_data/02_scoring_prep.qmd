@@ -3,13 +3,13 @@ library(tidyverse)
 library(here)
 library(levantemodels)
 
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
-run_data <- read_rds(stage_path("01_fetched_data/run_data.rds"))
-participants <- read_rds(stage_path("01_fetched_data/participants.rds"))
-trial_data <- read_rds(stage_path("01_fetched_data/trial_data.rds"))
-trials_prelim <- read_rds(stage_path("01_fetched_data/trials_prelim.rds"))
+run_data <- read_rds(output_path("01_fetched_data/run_data.rds"))
+participants <- read_rds(output_path("01_fetched_data/participants.rds"))
+trial_data <- read_rds(output_path("01_fetched_data/trial_data.rds"))
+trials_prelim <- read_rds(output_path("01_fetched_data/trials_prelim.rds"))
 ```
 
 ```{r}
@@ -118,13 +118,12 @@ trial_data_coded <- trial_data_valid |>
   recode_trials()
 
 # exclude items that are marked for exclusion (scoped by dataset, language, date)
-exclusions_version <- stage_settings()$exclusions_version
 exclusions <- cached(paste0("exclusions_", exclusions_version),
                      fetch_exclusions(version = exclusions_version))
-if (!is.null(stage_settings()$local_exclusions)) {
+if (!is.null(local_exclusions)) {
   exclusions <- bind_rows(
     exclusions,
-    read_csv(here(stage_settings()$local_exclusions), col_types = cols(.default = "c")))
+    read_csv(here(local_exclusions), col_types = cols(.default = "c")))
 }
 trial_data_included <- trial_data_coded |> apply_exclusions(exclusions)
 
@@ -133,8 +132,8 @@ trial_data_included <- trial_data_coded |> apply_exclusions(exclusions)
 trial_data_filtered <- trial_data_included |>
   mutate(ex_few_valid_trials = n() < 10, .by = run_id) |>
   filter(!ex_few_valid_trials)
-update_manifest(exclusions_version = stage_settings()$exclusions_version,
-                local_exclusions = stage_settings()$local_exclusions,
+update_manifest(exclusions_version = exclusions_version,
+                local_exclusions = local_exclusions,
                 scoring_prep_levantemodels = packageDescription("levantemodels")$RemoteSha)
 ```
 
@@ -146,14 +145,14 @@ exclusion_matches <- exclusions |>
     nrow(trial_data_coded) -
       nrow(suppressMessages(apply_exclusions(trial_data_coded, exclusions[i, ])))
   }))
-write_csv(exclusion_matches, stage_path("exclusion_matches.csv"))
+write_csv(exclusion_matches, output_path("exclusion_matches.csv"))
 exclusion_matches |> filter(removes == 0)
 ```
 
 ```{r}
 runs_filtered_trials <- runs_filtered |>
   inner_join(trial_data_filtered |> distinct(run_id, ex_few_valid_trials))
-write_rds(runs_filtered_trials, stage_path("01_fetched_data/runs_filtered_trials.rds"),
+write_rds(runs_filtered_trials, output_path("01_fetched_data/runs_filtered_trials.rds"),
           compress = "gz")
 
 run_exclusions <- runs_coded |>
@@ -164,7 +163,7 @@ run_exclusions <- runs_coded |>
   mutate(ex_few_valid_trials = if_else(run_id %in% runs_filtered$run_id,
                                        coalesce(n_valid, 0L) < 10, NA)) |>
   select(-n_valid)
-write_rds(run_exclusions, stage_path("01_fetched_data/run_exclusions.rds"),
+write_rds(run_exclusions, output_path("01_fetched_data/run_exclusions.rds"),
           compress = "gz")
 ```
 
@@ -173,6 +172,6 @@ task_data_nested <- trial_data_filtered |>
   select(-ex_few_valid_trials) |>
   nest(data = -c(item_task, team, dataset, language))
 
-write_rds(task_data_nested, stage_path("01_fetched_data/task_data_nested.rds"),
+write_rds(task_data_nested, output_path("01_fetched_data/task_data_nested.rds"),
           compress = "gz")
 ```

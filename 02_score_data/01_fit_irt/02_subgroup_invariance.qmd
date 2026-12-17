@@ -5,21 +5,18 @@ title: "Measurement invariance across age group and sex"
 Tests whether each task's selected model holds across age groups and across
 sexes, by comparing configural and scalar multigroup versions of it by BIC on
 the items both groups saw (as `01_fit_irt_modular.qmd` does across datasets).
-Run on a calibration stage, e.g.
-`CALIB_STAGE=stage1b quarto render 02_score_data/01_fit_irt/02_subgroup_invariance.qmd`.
+Run after the extraction notebooks (it uses the selected models).
 
 - **Tasks:** the tasks whose selected model is a scalar multigroup model across
   datasets (not Vocabulary, Language Sounds or ROAR-Word, which are modeled by
   language). Each keeps its selected item type: Rasch, 2PL, or the 2PL with
-  slopes by item class for Same and Different. The item types come from the
-  linked stage's selection (stage1b_linked for stage1b), which is the same as
-  the base stage's.
+  slopes by item class for Same and Different.
 - **Age groups:** runs of children aged 5 to 13, split at 9.
 - **Sex:** from the sites' demographic files (via the mental-rotation paper's
   `sex_data_cleaned.rds`), with the caregiver survey's `ChildSexBirth` at the
-  stage's dataset versions filling in children those don't cover.
+  pipeline's dataset versions filling in children those don't cover.
 
-Writes, in `calibration/<stage>/`:
+Writes, in `outputs/`:
 
 - `01_fetched_data/child_sex.rds`: each child's sex and its source (gitignored)
 - `02_scoring_outputs/model_registry_age/`, `model_registry_sex/`: the models
@@ -34,7 +31,7 @@ library(multidplyr)
 library(levantemodels)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
 min_age <- 5
@@ -43,12 +40,8 @@ priors <- list(d = c("norm", 0, 3), a1 = c("norm", 1, 0.3))
 ```
 
 ```{r tasks}
-# each task's selected scalar multigroup model, from the linked stage's
-# selection when there is one
-linked_stage <- names(stages)[map_lgl(stages, \(s) identical(s$base_stage, calib_stage()) &&
-                                         !is.null(s$link_to))]
-selection_stage <- if (length(linked_stage)) linked_stage[[1]] else calib_stage()
-subgroup_models <- read_rds(here("calibration", selection_stage, "02_scoring_outputs/mods_best.rds")) |>
+# each task's selected scalar multigroup model
+subgroup_models <- read_rds(output_path("02_scoring_outputs/mods_best.rds")) |>
   filter(model_set == "multigroup_dataset", invariance == "scalar") |>
   distinct(task, itemtype) |>
   mutate(itemtype = itemtype |> recode_values("rasch" ~ "Rasch", "2pl" ~ "2PL", "2plclass" ~ "2PLclass"))
@@ -56,9 +49,9 @@ subgroup_models
 ```
 
 ```{r data}
-task_data_nested <- read_rds(stage_path("01_fetched_data/task_data_nested.rds")) |>
+task_data_nested <- read_rds(output_path("01_fetched_data/task_data_nested.rds")) |>
   filter(item_task %in% subgroup_models$task)
-runs <- read_rds(stage_path("01_fetched_data/runs_filtered_trials.rds"))
+runs <- read_rds(output_path("01_fetched_data/runs_filtered_trials.rds"))
 
 run_ages <- runs |>
   filter(!is.na(age), age >= min_age, age < max_age) |>
@@ -78,8 +71,8 @@ run_ages <- runs |>
 # sites' demographic files first, then the caregiver survey
 sex_demographics <- read_rds(here("../papers/mental-rotation/data/sex_data_cleaned.rds")) |>
   mutate(source = "demographics")
-surveys <- cached(paste0("caregiver_surveys_", calib_stage()),
-                  process_surveys(stage_settings()$dataset_spec, survey_types = "caregiver"))
+surveys <- cached("caregiver_surveys",
+                  process_surveys(dataset_spec, survey_types = "caregiver"))
 sex_survey <- surveys |>
   filter(as.character(question) == "ChildSexBirth", specific_scope == "child_id") |>
   summarise(sex = na.omit(string_response) |> unique() |>
@@ -89,7 +82,7 @@ sex_survey <- surveys |>
   transmute(user_id = specific_scope_id, sex, source = "caregiver survey")
 child_sex <- bind_rows(sex_demographics, sex_survey) |>
   distinct(user_id, .keep_all = TRUE)
-write_rds(child_sex, stage_path("01_fetched_data/child_sex.rds"))
+write_rds(child_sex, output_path("01_fetched_data/child_sex.rds"))
 
 # coverage of the stage's children, and agreement where both sources have a child
 runs |>
@@ -103,7 +96,7 @@ inner_join(sex_demographics, sex_survey, by = "user_id") |>
 ```{r}
 child_subgroups <- run_ages |>
   left_join(child_sex, by = "user_id")
-write_rds(child_subgroups, stage_path("01_fetched_data/child_subgroups.rds"))
+write_rds(child_subgroups, output_path("01_fetched_data/child_subgroups.rds"))
 ```
 
 ```{r subgroup-data}
@@ -137,8 +130,8 @@ fit_subgroups <- function(task, itemtype, task_data, group, registry_dir) {
     slope_classes = if (itemtype == "2PLclass") sds_slope_classes)
 }
 
-regdir_age <- stage_path("02_scoring_outputs", "model_registry_age")
-regdir_sex <- stage_path("02_scoring_outputs", "model_registry_sex")
+regdir_age <- output_path("02_scoring_outputs", "model_registry_age")
+regdir_sex <- output_path("02_scoring_outputs", "model_registry_sex")
 unlink(c(regdir_age, regdir_sex), recursive = TRUE)
 
 fit_start <- Sys.time()
@@ -169,7 +162,7 @@ subgroup_bic <- list(age_group = regdir_age, sex = regdir_sex) |>
   list_rbind()
 stopifnot("a task is missing a model" =
             nrow(subgroup_bic) == 2 * 2 * nrow(subgroup_models))
-write_rds(subgroup_bic, stage_path("02_scoring_outputs/subgroup_bic.rds"))
+write_rds(subgroup_bic, output_path("02_scoring_outputs/subgroup_bic.rds"))
 
 # scalar vs configural: a positive difference favors scalar invariance
 subgroup_bic |>

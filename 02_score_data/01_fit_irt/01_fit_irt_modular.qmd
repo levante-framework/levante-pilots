@@ -7,10 +7,10 @@ library(rlang)
 library(multidplyr)
 library(levantemodels)
 
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
-regdir <- stage_path("02_scoring_outputs", "model_registry")
+regdir <- output_path("02_scoring_outputs", "model_registry")
 
 # tasks to include in these analyses
 irt_tasks <- c("pa",
@@ -25,7 +25,7 @@ irt_tasks <- c("pa",
                "trog",
                "vocab")
 
-task_data_irt <- read_rds(stage_path("01_fetched_data/task_data_nested.rds")) |>
+task_data_irt <- read_rds(output_path("01_fetched_data/task_data_nested.rds")) |>
   filter(item_task %in% irt_tasks)
 ```
 
@@ -48,7 +48,7 @@ models_pooled <- tribble(
 )
 
 # priors (list where names are parameter names and values are vectors with
-# priorType, val1, val2), shared with calibration/add_items.R
+# priorType, val1, val2)
 priors <- irt_priors
 ```
 
@@ -84,7 +84,7 @@ cluster |>
                                           registry_dir = regdir))
 
 # Same & Different also gets a 2PL with one slope per class of items
-# (levantemodels::sds_slope_classes(); CALIBRATION_PLAN.md, "Model selection").
+# (levantemodels::sds_slope_classes(); README.md, "Model selection").
 # Only for SDS: for other tasks every item would be its own class, i.e. the 2PL
 fit_task_models_multigroup(task_data = task_data_irt,
                            models = tibble(nfact = 1, itemtype = "2PLclass", invariance = "scalar"),

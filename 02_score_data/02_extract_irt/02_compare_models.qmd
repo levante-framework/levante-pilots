@@ -8,10 +8,10 @@ library(levantemodels)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
 source(here("plot_settings.R"))
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
-regdir <- stage_path("02_scoring_outputs", "model_registry")
+regdir <- output_path("02_scoring_outputs", "model_registry")
 ```
 
 ```{r}
@@ -53,7 +53,7 @@ task_anova <- mods_overlap |>
   mutate(mod_info = map(task_mods, \(tm) tm |> select(-mod))) |>
   select(task, mod_info, anova) |>
   unnest(c(mod_info, anova))
-write_rds(task_anova, here("02_scoring_outputs/task_anova.rds"))
+write_rds(task_anova, output_path("02_scoring_outputs/task_anova.rds"))
 
 task_anova |>
   mutate(model_type = glue("{itemtype}-{invariance}") |> fct_inorder() |> fct_rev()) |>
@@ -71,7 +71,7 @@ ggplot(aes(y = model_type, x = value, color = stat, shape = best)) +
   labs(x = "Value (difference from min for task)") +
   theme(panel.grid.major.y = element_line(color = "#EBEBEBFF"),
         axis.title.y = element_blank())
-ggsave(here("02_scoring_outputs/plots/multigroup_post.png"), width = 14, height = 3)
+ggsave(output_path("02_scoring_outputs/plots/multigroup_post.png"), width = 14, height = 3)
 ```
 
 ```{r}
@@ -99,7 +99,7 @@ ggplot(aes(x = delta_bic, y = paste(itemtype, invariance))) +
                 middle.linewidth = 0.5) +
   scale_colour_brewer(palette = "Set1", guide = "none") +
   labs(x = "BIC difference from lowest", y = "Model")
-# ggsave(here("02_scoring_outputs/plots/bic_comparison.png"), width = 10, height = 5)
+# ggsave(output_path("02_scoring_outputs/plots/bic_comparison.png"), width = 10, height = 5)
 
 # best model on overlapping items for each task x model_set x itemtype
 mods_best_overlap <- mods_overlap |>
@@ -140,7 +140,7 @@ mods_best_configural <- mods_coded |>
 ```
 
 ```{r}
-# selection rule (see CALIBRATION_PLAN.md): lowest BIC among multigroup models
+# selection rule (see README.md): lowest BIC among multigroup models
 # on overlap items; tasks where configural wins (or that only have by-language
 # models) use by-language models, with the itemtype that has the lowest BIC
 # summed over languages
@@ -150,7 +150,7 @@ mod_selection <- mods_overlap |>
   mutate(delta_bic = BIC - min(BIC)) |>
   ungroup()
 
-# models chosen in review over the BIC rule (CALIBRATION_PLAN.md, "Model
+# models chosen in review over the BIC rule (README.md, "Model
 # selection"); each must be among the fitted multigroup candidates
 selection_overrides <- tribble(
   ~task, ~itemtype, ~invariance, ~override_reason,
@@ -187,8 +187,8 @@ mods_best <- bind_rows(mods_best_multigroup, mods_best_lang) |>
   mutate(differs_from_v2_4 = model_set != v2_4_model_set |
            itemtype != v2_4_itemtype | invariance != v2_4_invariance)
 
-write_rds(mod_selection, stage_path("02_scoring_outputs", "mod_selection.rds"))
-write_rds(mods_best, stage_path("02_scoring_outputs", "mods_best.rds"))
+write_rds(mod_selection, output_path("02_scoring_outputs", "mod_selection.rds"))
+write_rds(mods_best, output_path("02_scoring_outputs", "mods_best.rds"))
 ```
 
 ```{r}
@@ -231,7 +231,7 @@ mod_stats <- mods_overlap |> nest(overlap_bic = -task) |>
   full_join(mods_lang_rxx |> nest(lang_rxx = -task)) |>
   mutate(by_lang = task %in% by_lang_tasks$task, .after = task)
 
-write_rds(mod_stats, stage_path("02_scoring_outputs", "mod_stats.rds"), compress = "gz")
+write_rds(mod_stats, output_path("02_scoring_outputs", "mod_stats.rds"), compress = "gz")
 
 # task_rxx <- bind_rows(mods_group_rxx, mods_lang_rxx)
 # write_rds(task_rxx, here("02_scoring_outputs", "task_rxx.rds"))
@@ -277,7 +277,7 @@ ggplot(rxx_multigroup, aes(x = itemtype, y = empirical_rxx, colour = task)) +
   scale_colour_ptol() +
   scale_x_discrete(expand = expansion(add = 0.2)) +
   labs(x = "Model type (scalar invariant)", y = "Empirical reliability", colour = "Task")
-ggsave("empirical_rxx_multigroup_itemtype.png", width = 12, height = 4)
+ggsave(output_path("02_scoring_outputs/plots/empirical_rxx_multigroup_itemtype.png"), width = 12, height = 4)
 
 ggplot(rxx_multigroup, aes(x = empirical_rxx, y = model)) +
   facet_wrap(vars(task), ncol = 1, scales = "free_y") +
@@ -288,7 +288,7 @@ ggplot(rxx_multigroup, aes(x = empirical_rxx, y = model)) +
   labs(x = "Empirical reliability", y = "Model", colour = "") +
   theme(panel.grid.major.y = element_line(colour = "#EBEBEBFF", linewidth = 0.2),
         legend.position = "bottom")
-ggsave("empirical_rxx_multigroup_compare.png", width = 6, height = 9)
+ggsave(output_path("02_scoring_outputs/plots/empirical_rxx_multigroup_compare.png"), width = 6, height = 9)
 
 rxx_lang <- mods_lang_rxx |>
   mutate(itemtype = itemtype |> fct_relevel("rasch") |> fct_recode("Rasch" = "rasch", "2PL" = "2pl")) |>
@@ -302,7 +302,7 @@ ggplot(rxx_lang, aes(x = itemtype, y = empirical_rxx, colour = task)) +
   scale_colour_ptol() +
   scale_x_discrete(expand = expansion(add = 0.2)) +
   labs(x = "Model type (pooled by language)", y = "Empirical reliability", colour = "Task")
-ggsave("empirical_rxx_rxx_bylang_itemtype.png", width = 10, height = 4)
+ggsave(output_path("02_scoring_outputs/plots/empirical_rxx_rxx_bylang_itemtype.png"), width = 10, height = 4)
 
 ggplot(rxx_lang, aes(x = empirical_rxx, y = fct_rev(itemtype))) +
   facet_wrap(vars(task), ncol = 1, scales = "free_y") +
@@ -313,7 +313,7 @@ ggplot(rxx_lang, aes(x = empirical_rxx, y = fct_rev(itemtype))) +
   labs(x = "Empirical reliability", y = "Model", colour = "") +
   theme(panel.grid.major.y = element_line(colour = "#EBEBEBFF", linewidth = 0.2),
         legend.position = "bottom")
-ggsave("empirical_rxx_bylang_compare.png", width = 6, height = 11)
+ggsave(output_path("02_scoring_outputs/plots/empirical_rxx_bylang_compare.png"), width = 6, height = 11)
 
 ggplot(rxx_multigroup, aes(x = marginal_rxx, y = empirical_rxx)) +
   facet_wrap(vars(item_task)) +
@@ -323,7 +323,7 @@ ggplot(rxx_multigroup, aes(x = marginal_rxx, y = empirical_rxx)) +
   scale_colour_ptol() +
   labs(x = "Marginal reliability", y = "Empirical reliability", color = "Model") +
   theme(legend.position = "bottom")
-ggsave("rxx_types_multigroup.png", width = 8, height = 8)
+ggsave(output_path("02_scoring_outputs/plots/rxx_types_multigroup.png"), width = 8, height = 8)
 
 ggplot(rxx_lang, aes(x = marginal_rxx, y = empirical_rxx)) +
   facet_wrap(vars(item_task)) +
@@ -333,7 +333,7 @@ ggplot(rxx_lang, aes(x = marginal_rxx, y = empirical_rxx)) +
   scale_colour_ptol() +
   labs(x = "Marginal reliability", y = "Empirical reliability", color = "Model") +
   theme(legend.position = "bottom")
-ggsave("rxx_types_lang.png", width = 10, height = 8)
+ggsave(output_path("02_scoring_outputs/plots/rxx_types_lang.png"), width = 10, height = 8)
 ```
 
 ```{r}
@@ -356,7 +356,7 @@ ggplot(aes(x = delta_bic, y = model)) +
   scale_colour_brewer(palette = "Set1", guide = "none") +
   scale_linewidth_manual(values = c(0.5, 1), guide = "none") +
   labs(x = "BIC difference from lowest", y = "Model")
-ggsave("bic_compare.png", width = 10, height = 5)
+ggsave(output_path("02_scoring_outputs/plots/bic_compare.png"), width = 10, height = 5)
 
 bic_compare <- mods_overlap |>
   filter(model_set == "multigroup_dataset") |>
@@ -375,7 +375,7 @@ ggplot(bic_compare, aes(x = invariance, y = delta_bic, colour = task)) +
   scale_colour_ptol() +
   scale_x_discrete(expand = expansion(add = 0.2)) +
   labs(x = "Model type", y = "BIC difference from lowest", colour = "Task")
-ggsave("bic_invariance.png", width = 9, height = 4.5)
+ggsave(output_path("02_scoring_outputs/plots/bic_invariance.png"), width = 9, height = 4.5)
 
 ggplot(bic_compare, aes(x = itemtype, y = delta_bic, colour = task)) +
   # facet_grid(cols = vars(group_label)) +
@@ -385,7 +385,7 @@ ggplot(bic_compare, aes(x = itemtype, y = delta_bic, colour = task)) +
   scale_colour_ptol() +
   scale_x_discrete(expand = expansion(add = 0.2)) +
   labs(x = "Model type", y = "BIC difference from lowest", colour = "Task")
-ggsave("bic_itemtype.png", width = 9, height = 4.5)
+ggsave(output_path("02_scoring_outputs/plots/bic_itemtype.png"), width = 9, height = 4.5)
 ```
 
 ```{r}

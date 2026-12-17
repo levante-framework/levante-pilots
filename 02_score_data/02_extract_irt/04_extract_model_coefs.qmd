@@ -6,10 +6,10 @@ library(rlang)
 library(mirt)
 
 source(here("02_score_data/02_extract_irt/registry_helper.R"))
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 
-regdir <- stage_path("02_scoring_outputs", "model_registry")
+regdir <- output_path("02_scoring_outputs", "model_registry")
 ```
 
 ```{r}
@@ -21,7 +21,7 @@ all_coefs <- mods_coded |>
   select(task, model_set, subset, itemtype, nfact, invariance, coefs) |>
   unnest(coefs)
 
-write_rds(all_coefs, stage_path("02_scoring_outputs/all_coefs.rds"), compress = "gz")
+write_rds(all_coefs, output_path("02_scoring_outputs/all_coefs.rds"), compress = "gz")
 ```
 
 ```{r}

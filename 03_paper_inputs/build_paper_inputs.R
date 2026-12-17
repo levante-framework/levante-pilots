@@ -1,26 +1,20 @@
-# build the tasks paper's inputs from the recalibration (decided 2026-12-02)
-# usage: Rscript calibration/build_paper_inputs.R
-#        Rscript calibration/upload_paper_inputs.R
+# build the tasks paper's inputs from the pipeline's outputs
+# usage: Rscript 03_paper_inputs/build_paper_inputs.R
+#        Rscript 03_paper_inputs/upload_paper_inputs.R
 #
 # The tasks paper (levante-framework/tasks-paper) reads its inputs from the
 # access-controlled Redivis dataset levante-paper-tasks, which
-# upload_paper_inputs.R fills from this script's output. The paper moves from
-# R0 on D0 (kept in calibration/stage0_local/) to:
-# - data: D1, the four pilot datasets at their 2026-11-10 versions (D2's pilot
-#   datasets are the same versions, so D2 restricted to the pilots is D1);
-# - models: N1's selected models (SDS 2PL with slopes by item class, Stories
-#   Rasch, H&F Rasch), on N1's own scale. They were linked to R0's scale (N1L)
-#   until 2026-12-03, when the team decided against linking: scoring under the
-#   pooled prior changes scores anyway (CALIBRATION_PLAN.md, "Production
-#   rollout");
+# upload_paper_inputs.R fills from this script's output:
+# - data: D1, the four pilot datasets at the versions in config.R;
+# - models: N1, the selected models (README.md, "Models");
 # - scoring: multigroup models score every dataset under the pooled prior (the
 #   equal-weight mixture of the four datasets' latent distributions);
 #   by-language models have one group, so their scores are unchanged.
 #
-# Writes calibration/paper_inputs/ (data gitignored; MD5SUMS and manifest.yml
+# Writes outputs/paper_inputs/ (data gitignored; MD5SUMS and manifest.yml
 # tracked), in the layout the paper rebuilds them in:
 #   01_fetched_data/run_exclusions.rds, runs_filtered_trials.rds,
-#     task_data_nested.rds                  stage1b's, unchanged
+#     task_data_nested.rds                  the scoring prep's, unchanged
 #   01_fetched_data/child_subgroups.rds     runs' age group and sex, from
 #                                           02_subgroup_invariance.qmd
 #   01_fetched_data/item_counts.rds         items administered and maximum
@@ -35,7 +29,7 @@
 #                                           from the pooled-prior scores
 #   02_scoring_outputs/all_coefs.rds        N1's
 #   02_scoring_outputs/scores/scores_custom.rds
-#                                           SRE, as in 02_score_data/score_general.qmd
+#                                           SRE (sum scores)
 #   02_scoring_outputs/scores/scores_mefs.rds
 #                                           MEFS, with D1's ages
 #   02_scoring_outputs/mod_subgroup_stats.rds
@@ -51,14 +45,13 @@ suppressPackageStartupMessages({
   library(levantemodels)
 })
 
-source(here("calibration/stages.R"))
-Sys.setenv(CALIB_STAGE = "stage1b")
+source(here("config.R"))
 check_packages()
 
-data_dir <- here("calibration/stage1b/01_fetched_data")
-model_dir <- here("calibration/stage1b/02_scoring_outputs")
+data_dir <- here("outputs/01_fetched_data")
+model_dir <- here("outputs/02_scoring_outputs")
 regdir <- file.path(model_dir, "model_registry")
-out <- here("calibration/paper_inputs")
+out <- here("outputs/paper_inputs")
 out_path <- \(...) {
   path <- file.path(out, ...)
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
@@ -163,7 +156,7 @@ pooled_rxx <- scores |>
             .by = c(task, model_set, subset, itemtype, nfact, invariance, dataset)) |>
   rename(group = dataset)
 
-mod_stats <- read_rds(here("calibration/stage1b/02_scoring_outputs/mod_stats.rds")) |>
+mod_stats <- read_rds(file.path(model_dir, "mod_stats.rds")) |>
   mutate(scalar_rxx = map2(task, scalar_rxx, \(t, rxx) {
     if (is.null(rxx)) return(rxx)
     rxx |>
@@ -182,7 +175,7 @@ write_rds(mod_stats, out_path("02_scoring_outputs/mod_stats.rds"), compress = "g
 
 # reliability by age group and sex (decided 2026-12-02): empirical reliability
 # of the scores above within each subgroup. Age groups and sex from
-# 02_score_data/01_fit_irt/02_subgroup_invariance.qmd (stage1b's
+# 02_score_data/01_fit_irt/02_subgroup_invariance.qmd (the pipeline's
 # child_subgroups.rds), which tests invariance across them: runs aged 5 to 13,
 # split at 9; sex from the sites' demographic files, then the caregiver survey.
 # Multigroup models' scores share a scale across datasets, so their reliability
@@ -207,13 +200,13 @@ write_rds(subgroup_rxx, out_path("02_scoring_outputs/mod_subgroup_stats.rds"))
 
 # invariance across age group and sex: BIC of configural and scalar models by
 # subgroup, from 02_subgroup_invariance.qmd
-invisible(file.copy(here("calibration/stage1b/02_scoring_outputs/subgroup_bic.rds"),
+invisible(file.copy(file.path(model_dir, "subgroup_bic.rds"),
                     out_path("02_scoring_outputs/mod_subgroup_bic.rds"), overwrite = TRUE))
 
 invisible(file.copy(file.path(model_dir, "all_coefs.rds"), out_path("02_scoring_outputs/all_coefs.rds"),
           overwrite = TRUE))
 
-# SRE and MEFS, as in 02_score_data/score_general.qmd -------------------------
+# SRE and MEFS -----------------------------------------------------------------
 
 # SRE: (correct - incorrect) / 180, standardized within site (team). The
 # notebook's clip to the first 180 s for "ca_pilot" matches no site name, so
@@ -231,7 +224,7 @@ write_rds(scores_custom, out_path("02_scoring_outputs/scores/scores_custom.rds")
 user_ages <- runs_filtered_trials |>
   summarise(age = mean(age, na.rm = TRUE), .by = c(team, dataset, user_id)) |>
   rename(site = team)
-scores_mefs <- read_csv(here("02_scoring_outputs/mefs_data/LEVANTE_20250403_1132.csv"),
+scores_mefs <- read_csv(here("data/mefs_LEVANTE_20250403_1132.csv"),
                         show_col_types = FALSE) |>
   janitor::clean_names() |>
   select(user_id = child_id, total_score = a1_total_score, standard_score = a1_standard_score) |>
@@ -245,7 +238,7 @@ write_rds(scores_mefs, out_path("02_scoring_outputs/scores/scores_mefs.rds"))
 # The paper's item count table: how many distinct items children were shown in
 # the pilot data, before any filtering (the counterpart of an item bank
 # size; the deployed banks changed too much over the pilots to count from).
-# Counted from stage1b's trial_data.rds, i.e. every test trial with an item id in
+# Counted from the pipeline's trial_data.rds, i.e. every test trial with an item id in
 # the pilot datasets, before any filtering: no run exclusions (incomplete,
 # buggy, duplicate, ...), RT filters, recoding or item exclusions. The unit
 # depends on the task:
@@ -311,7 +304,7 @@ write_rds(item_counts, out_path("01_fetched_data/item_counts.rds"))
 # wherever administered (no trials left in the scored data) or only for some
 # datasets or languages
 scored_uids <- task_data_nested |> unnest(data) |> distinct(item_uid) |> pull()
-item_exclusions <- read_csv(here("calibration/stage1b/exclusion_matches.csv"),
+item_exclusions <- read_csv(here("outputs/exclusion_matches.csv"),
                             show_col_types = FALSE) |>
   filter(removes > 0) |>
   mutate(item_task = str_extract(item_uid, "^[a-z]+")) |>
@@ -330,12 +323,12 @@ writeLines(paste(unname(md5), files), file.path(out, "MD5SUMS"))
 yaml::write_yaml(list(
   date = as.character(Sys.Date()),
   git_sha = system("git rev-parse HEAD", intern = TRUE),
-  data = "D1 (calibration/stage1b/manifest.yml)",
-  models = "N1, not linked to R0 (calibration/stage1b/manifest.yml)",
+  data = "D1 (outputs/manifest.yml)",
+  models = "N1 (outputs/manifest.yml)",
   scoring = "multigroup models: pooled prior; by-language models: their own sample",
   runs_scored = n_distinct(scores$run_id),
   scores = nrow(scores),
   subgroup_reliability = "from the scores, not refits by subgroup",
-  subgroup_invariance = "configural vs scalar refits by age group and sex (stage1b subgroup_bic.rds)"
+  subgroup_invariance = "configural vs scalar refits by age group and sex (subgroup_bic.rds)"
 ), file.path(out, "manifest.yml"))
 message("wrote ", length(files), " files to ", out)

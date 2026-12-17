@@ -6,14 +6,12 @@ library(readr)
 library(stringr)
 library(tidyr)
 
-source(here("calibration/stages.R"))
+source(here("config.R"))
 check_packages()
 ```
 
 ```{r}
-dataset_spec <- stage_settings()$dataset_spec
 update_manifest(
-  stage = calib_stage(),
   date = as.character(Sys.Date()),
   git_sha = system("git rev-parse HEAD", intern = TRUE),
   packages = c("levantemodels", "levante", "mirt", "redivis") |> purrr::set_names() |>
@@ -21,13 +19,13 @@ update_manifest(
   dataset_spec = purrr::map_chr(dataset_spec, \(d) paste(d$name, d$version, sep = ":")))
 
 participants <- process_participants(dataset_spec)
-write_rds(participants, stage_path("01_fetched_data/participants.rds"), compress = "gz")
+write_rds(participants, output_path("01_fetched_data/participants.rds"), compress = "gz")
 
 runs <- process_runs(dataset_spec,
                      remove_incomplete_runs = FALSE,
                      remove_invalid_runs = FALSE)
 
-write_rds(runs, stage_path("01_fetched_data/run_data.rds"), compress = "gz")
+write_rds(runs, output_path("01_fetched_data/run_data.rds"), compress = "gz")
 ```
 
 ```{r}
@@ -35,7 +33,7 @@ trials_prelim <- process_trials_prelim(dataset_spec,
                                        remove_incomplete_runs = FALSE,
                                        remove_invalid_runs = FALSE,
                                        remove_invalid_trials = FALSE)
-write_rds(trials_prelim, stage_path("01_fetched_data/trials_prelim.rds"),
+write_rds(trials_prelim, output_path("01_fetched_data/trials_prelim.rds"),
           compress = "gz")
 
 trial_data_processed <- trials_prelim |>
@@ -59,5 +57,5 @@ trial_data_processed <- trials_prelim |>
 trial_data <- trial_data_processed |>
   filter(!is.na(item_task), item_task != "ha")
 
-write_rds(trial_data, stage_path("01_fetched_data/trial_data.rds"), compress = "gz")
+write_rds(trial_data, output_path("01_fetched_data/trial_data.rds"), compress = "gz")
 ```
