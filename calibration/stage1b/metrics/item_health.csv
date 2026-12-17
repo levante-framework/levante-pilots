@@ -28,9 +28,9 @@ sds,all_items,pilot_western_ca_main,33,16,0
 swr,de-DE,all,440,370,0
 swr,en-US,all,535,535,0
 swr,es-CO,all,467,0,0
-tom,all_items,pilot_mpieva_de_main,84,7,0
+tom,all_items,pilot_mpieva_de_main,84,10,0
 tom,all_items,pilot_uniandes_co_bogota,84,60,0
-tom,all_items,pilot_uniandes_co_rural,84,73,0
+tom,all_items,pilot_uniandes_co_rural,84,77,0
 tom,all_items,pilot_western_ca_main,84,56,0
 trog,all_items,pilot_mpieva_de_main,98,13,0
 trog,all_items,pilot_uniandes_co_bogota,98,14,0

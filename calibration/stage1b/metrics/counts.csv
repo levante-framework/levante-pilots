@@ -60,7 +60,7 @@ matrix,pilot_uniandes_co_rural,run exclusions,571,15626,78
 matrix,pilot_uniandes_co_bogota,run exclusions,623,14798,78
 mg,pilot_uniandes_co_rural,run exclusions,587,10758,23
 mg,pilot_uniandes_co_bogota,run exclusions,682,13477,24
-mg,pilot_mpieva_de_main,run exclusions,742,17068,28
+mg,pilot_mpieva_de_main,run exclusions,741,16985,28
 mg,pilot_western_ca_main,run exclusions,433,9420,26
 mrot,pilot_uniandes_co_bogota,run exclusions,772,33568,24
 mrot,pilot_mpieva_de_main,run exclusions,670,26585,24
@@ -79,7 +79,7 @@ sre,pilot_mpieva_de_main,run exclusions,363,18125,200
 sre,pilot_western_ca_main,run exclusions,165,12150,589
 swr,pilot_uniandes_co_rural,run exclusions,1233,126501,469
 swr,pilot_uniandes_co_bogota,run exclusions,1435,150984,469
-swr,pilot_mpieva_de_main,run exclusions,368,44160,570
+swr,pilot_mpieva_de_main,run exclusions,367,44040,450
 swr,pilot_western_ca_main,run exclusions,187,20892,546
 tom,pilot_mpieva_de_main,run exclusions,719,17824,38
 tom,pilot_western_ca_main,run exclusions,323,8041,38
@@ -101,13 +101,13 @@ hf,pilot_uniandes_co_bogota,few valid trials,790,50587,4
 hf,pilot_mpieva_de_main,few valid trials,763,48677,4
 hf,pilot_western_ca_main,few valid trials,470,29452,4
 hf,pilot_uniandes_co_rural,few valid trials,607,39600,4
-matrix,pilot_mpieva_de_main,few valid trials,668,19321,157
-matrix,pilot_western_ca_main,few valid trials,353,10341,78
-matrix,pilot_uniandes_co_rural,few valid trials,559,15502,78
-matrix,pilot_uniandes_co_bogota,few valid trials,603,14550,78
+matrix,pilot_mpieva_de_main,few valid trials,650,19117,157
+matrix,pilot_western_ca_main,few valid trials,325,10022,78
+matrix,pilot_uniandes_co_rural,few valid trials,475,14575,78
+matrix,pilot_uniandes_co_bogota,few valid trials,547,13959,78
 mg,pilot_uniandes_co_rural,few valid trials,580,10685,23
 mg,pilot_uniandes_co_bogota,few valid trials,673,13375,24
-mg,pilot_mpieva_de_main,few valid trials,736,17002,28
+mg,pilot_mpieva_de_main,few valid trials,735,16919,28
 mg,pilot_western_ca_main,few valid trials,432,9410,26
 mrot,pilot_uniandes_co_bogota,few valid trials,769,33477,24
 mrot,pilot_mpieva_de_main,few valid trials,668,26552,24
@@ -126,15 +126,15 @@ sre,pilot_mpieva_de_main,few valid trials,363,18125,200
 sre,pilot_western_ca_main,few valid trials,165,12150,589
 swr,pilot_uniandes_co_rural,few valid trials,1233,126501,469
 swr,pilot_uniandes_co_bogota,few valid trials,1435,150984,469
-swr,pilot_mpieva_de_main,few valid trials,368,44160,570
+swr,pilot_mpieva_de_main,few valid trials,367,44040,450
 swr,pilot_western_ca_main,few valid trials,187,20892,546
-tom,pilot_mpieva_de_main,few valid trials,719,17824,38
-tom,pilot_western_ca_main,few valid trials,323,8041,38
-tom,pilot_uniandes_co_bogota,few valid trials,515,9998,38
-tom,pilot_uniandes_co_rural,few valid trials,414,7488,38
+tom,pilot_mpieva_de_main,few valid trials,708,17703,38
+tom,pilot_western_ca_main,few valid trials,321,8019,38
+tom,pilot_uniandes_co_bogota,few valid trials,496,9787,38
+tom,pilot_uniandes_co_rural,few valid trials,399,7323,38
 trog,pilot_uniandes_co_bogota,few valid trials,830,43133,99
 trog,pilot_mpieva_de_main,few valid trials,636,33586,99
-trog,pilot_uniandes_co_rural,few valid trials,716,33737,99
+trog,pilot_uniandes_co_rural,few valid trials,715,33727,99
 trog,pilot_western_ca_main,few valid trials,417,18558,97
 vocab,pilot_uniandes_co_bogota,few valid trials,666,42026,164
 vocab,pilot_mpieva_de_main,few valid trials,716,44350,162
@@ -144,13 +144,13 @@ math,pilot_uniandes_co_rural,RT filter + item exclusions,1403,60177,315
 math,pilot_uniandes_co_bogota,RT filter + item exclusions,1666,86719,334
 math,pilot_mpieva_de_main,RT filter + item exclusions,727,48330,363
 math,pilot_western_ca_main,RT filter + item exclusions,442,20745,323
-matrix,pilot_mpieva_de_main,RT filter + item exclusions,668,16817,149
-matrix,pilot_western_ca_main,RT filter + item exclusions,353,8000,70
-matrix,pilot_uniandes_co_rural,RT filter + item exclusions,559,12134,70
-matrix,pilot_uniandes_co_bogota,RT filter + item exclusions,603,11408,70
+matrix,pilot_mpieva_de_main,RT filter + item exclusions,650,16666,149
+matrix,pilot_western_ca_main,RT filter + item exclusions,325,7775,70
+matrix,pilot_uniandes_co_rural,RT filter + item exclusions,475,11442,70
+matrix,pilot_uniandes_co_bogota,RT filter + item exclusions,547,10967,70
 mg,pilot_uniandes_co_rural,RT filter + item exclusions,580,10639,22
 mg,pilot_uniandes_co_bogota,RT filter + item exclusions,673,13180,22
-mg,pilot_mpieva_de_main,RT filter + item exclusions,736,16703,24
+mg,pilot_mpieva_de_main,RT filter + item exclusions,735,16632,24
 mg,pilot_western_ca_main,RT filter + item exclusions,432,9334,22
 mrot,pilot_uniandes_co_bogota,RT filter + item exclusions,769,32841,24
 mrot,pilot_mpieva_de_main,RT filter + item exclusions,668,26260,24
@@ -165,11 +165,11 @@ sre,pilot_mpieva_de_main,RT filter + item exclusions,363,17640,200
 sre,pilot_western_ca_main,RT filter + item exclusions,165,11299,577
 swr,pilot_uniandes_co_rural,RT filter + item exclusions,1233,117886,467
 swr,pilot_uniandes_co_bogota,RT filter + item exclusions,1435,146530,467
-swr,pilot_mpieva_de_main,RT filter + item exclusions,368,43763,570
+swr,pilot_mpieva_de_main,RT filter + item exclusions,367,43643,450
 swr,pilot_western_ca_main,RT filter + item exclusions,187,20243,546
 trog,pilot_uniandes_co_bogota,RT filter + item exclusions,830,41493,95
 trog,pilot_mpieva_de_main,RT filter + item exclusions,636,32689,97
-trog,pilot_uniandes_co_rural,RT filter + item exclusions,716,31427,93
+trog,pilot_uniandes_co_rural,RT filter + item exclusions,715,31418,93
 trog,pilot_western_ca_main,RT filter + item exclusions,417,18206,94
 vocab,pilot_uniandes_co_bogota,RT filter + item exclusions,666,38171,151
 vocab,pilot_mpieva_de_main,RT filter + item exclusions,716,42530,156
@@ -183,7 +183,7 @@ sds,pilot_uniandes_co_bogota,RT filter + item exclusions,519,19376,34
 sds,pilot_mpieva_de_main,RT filter + item exclusions,739,39296,32
 sds,pilot_western_ca_main,RT filter + item exclusions,339,14397,35
 sds,pilot_uniandes_co_rural,RT filter + item exclusions,339,13524,34
-tom,pilot_mpieva_de_main,RT filter + item exclusions,719,16397,84
-tom,pilot_western_ca_main,RT filter + item exclusions,323,7277,82
-tom,pilot_uniandes_co_bogota,RT filter + item exclusions,515,8947,83
-tom,pilot_uniandes_co_rural,RT filter + item exclusions,414,6815,81
+tom,pilot_mpieva_de_main,RT filter + item exclusions,708,16298,84
+tom,pilot_western_ca_main,RT filter + item exclusions,321,7259,82
+tom,pilot_uniandes_co_bogota,RT filter + item exclusions,496,8778,83
+tom,pilot_uniandes_co_rural,RT filter + item exclusions,399,6681,81
