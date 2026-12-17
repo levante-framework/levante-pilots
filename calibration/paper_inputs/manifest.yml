@@ -1,5 +1,5 @@
-date: '2026-12-15'
-git_sha: 91859734bf0aabdad81b396a22a8849f0ad662fa
+date: '2026-12-17'
+git_sha: a7907375c4cb537fa66929ba902d22ea70917eca
 data: D1 (calibration/stage1b/manifest.yml)
 models: N1, not linked to R0 (calibration/stage1b/manifest.yml)
 scoring: 'multigroup models: pooled prior; by-language models: their own sample'

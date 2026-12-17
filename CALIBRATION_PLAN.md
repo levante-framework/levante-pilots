@@ -531,7 +531,8 @@ production release.
   ([5, 9), [9, 13)) and sex (from `02_subgroup_invariance.qmd` on stage1b;
   scalar preferred everywhere); child sex from site files with the caregiver
   survey filling gaps; SRE and MEFS; item counts; and item exclusions.
-- **Current version: v3.7** (2026-12-15). Earlier: v1.0 files, v2.0 tables,
+- **Current version: v3.8** (2026-12-17): N1 refit on the current scoring
+  prep. Earlier: v1.0 files, v2.0 tables,
   v2.1 schema, v2.2 subgroup BICs and the combined sex source, v2.3 no
   linking, v2.4 `child_subgroups`, v3.0 new age groups, v3.1–v3.4 item counts
   and maximum trials, v3.5 `item_exclusions` and the glitched Memory run
