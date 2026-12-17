@@ -1,8 +1,0 @@
-task,language,item_uid,n,accuracy,chance,p,pilot_n,pilot_accuracy,correct,datasets,locally_excluded
-math,en-GB,math_fraction_512_16_14,51,0.058823529411764705,0.25,3.9541836544298656e-4,108,0.35185185185185186,3,rfp1_sheffield_gb_main,FALSE
-sre,es-CO,sre_spanish_ai_174,77,0.2727272727272727,0.5,4.107960951503692e-5,248,0.20967741935483872,21,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
-sre,es-CO,sre_spanish_ai_human_33,73,0.3424657534246575,0.5,0.004771105712932736,238,0.3319327731092437,25,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
-swr,es-CO,swr_etsuriod,661,0.4462934947049924,0.5,0.003216103140929299,1849,0.7560843699296917,295,"rfp1_utdt_ar_main, rfp2_grade_pe_main",FALSE
-tom,es-AR,tom_story14_moral_reasoning_false_belief_1,1203,0.37572734829592686,0.5,2.9078916751052944e-18,296,0.8040540540540541,452,"rfp1_utdt_ar_main, rfp1_utdt_intl_ys",FALSE
-tom,es-CO,tom_story2_moral_reasoning_false_belief_1,40,0.25,0.5,0.0011107168866146837,933,0.7491961414790996,10,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
-tom,es-CO,tom_story8_moral_reasoning_false_belief_1,27,0.25925925925925924,0.5,0.009578645229339593,265,0.8264150943396227,7,"rfp1_mpib_intl_ys, rfp1_utdt_intl_ys",FALSE
