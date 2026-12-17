@@ -17,46 +17,36 @@ v2_5) and the inputs to the tasks paper. Related files:
 ## Status
 
 **Settled:** N1, the new pipeline fit on the four pilot datasets at their
-2026-11-10 versions (D1). Its models are final:
+2026-11-10 versions (D1), refit on 2026-12-17 on the current scoring prep
+(previous fit in `archive_stage1b_20261217`; same selected models). Its
+models are final:
 - SDS: 2PL with one slope per class of items;
 - ToM (Stories): Rasch;
 - H&F: Rasch, with estimated floors on the v2 mixed items;
 - the other tasks: the lowest-BIC model, as in R0.
 
 Every dataset is scored under the pooled prior, on N1's own scale, with no
-linking to R0. The tasks paper already uses N1 on D1 (inputs v3.7).
+linking to R0. The tasks paper uses N1 on D1 (inputs v3.8).
 
-**Release candidate:** A2, which is N1 with the other sites' datasets added
-as groups, without a refit. Rebuilt on N1 on 2026-12-15 (the N1L-based A2 is
-in `archive_stage2a_added_20261215`). The candidate scores
-(`stage2a_added/02_scoring_outputs/scores/candidate_scores_2026-12-15.csv`)
-score every dataset under the pooled prior; the pilot datasets' scores equal
-the tasks paper's (inputs v3.5).
+**Release: A3** (decided 2026-12-17), so that downex runs are scored with
+their items and the CAT gets the new items. A3 (`stage2b_items`) is A2
+(`stage2a_added`: N1 with D2's datasets added as groups, no refit) plus 44
+items A2 lacks (11 Math, 21 Matrix, 10 ROAR-Word en-US, 1 SDS, 1 Vocabulary
+de-DE), estimated from D3r with every A2 parameter fixed. A2 and A3 were
+rebuilt on the refit N1 on 2026-12-17. D3r and A3 run on levantemodels
+055afdb (#50, plus `matrix_downex_item15`'s recoded answer), installed
+outside renv. Vocabulary in languages with no model is scored with the
+nearest locale's model (es-AR and es-PE → es-CO, en-GB → en-US); nl-NL stays
+unscored until it has its own model.
 
-**CAT item parameters:** A3 (`stage2b_items`, 2026-12-17) is A2 plus 44 items
-A2 lacks (11 Math, 21 Matrix, 10 ROAR-Word en-US, 1 SDS, 1 Vocabulary de-DE),
-estimated from D3r with every A2 parameter fixed. D3r and A3 run on
-levantemodels 055afdb (#50 merged, plus `matrix_downex_item15`'s recoded
-answer), installed outside renv. The report's
-"Item parameters for the CAT (A3)" compares the corpus's R0 parameters with
-A3's, task by task. See "Item parameters for the CAT".
-
-**Decided 2026-12-17:** A3 is released as v2_5, so that downex runs are
-scored with their items and the CAT gets the new items. Vocabulary in
-languages with no model is scored with the nearest locale's model
-(es-AR and es-PE → es-CO, en-GB → en-US); nl-NL stays unscored until it has
-its own model. N1 is refit on the current scoring prep before anything is
-released, so that the code reproduces N1, A2, A3 and the paper's inputs (see
-"Known discrepancies").
-
-**In progress: N1 refit** (2026-12-17; previous N1 in
-`archive_stage1b_20261217`). Then, in order: A2 on the new N1 (stage2a
-re-prepped; `archive_stage2a_prep_20261217`), A3, metrics, item DIF, the
-report, and paper inputs v3.8.
+**Stage data on Redivis:** `levante_metadata_calibration:0m1q` v1.0 holds
+N1 (`stage1b`), pushed and pulled back identical, except for
+`scores/sample_scores.rds`, which metrics.R wrote after the push.
+`calibration/data_versions.yml` (untracked here; goes to the new repo) pins
+it.
 
 **Next:**
-1. **Repository split** (below), after the refit chain and before the
-   production rollout.
+1. **Repository split** (below): ready to cut over.
 2. **Production rollout** of A3, tracked in `RELEASE_TODO.txt` (summary under
    "Release"), including CAT parameters to the corpus (step 4).
 3. **Open:** confirm that Math is released despite the added sites'
@@ -67,37 +57,36 @@ report, and paper inputs v3.8.
 **Repository split** (decided 2026-12-17):
 - **levante-pilots** (public) becomes the tasks paper's reference and is
   frozen once the paper is out: one pipeline, N1 on D1, through to the
-  paper's inputs, with no stage system. Check: a fresh run reproduces
-  `paper_inputs/MD5SUMS`.
-- **A new private repo** takes the stage system (`stages.R`, stage
-  directories, `add_groups.R`, `add_items.R`, metrics, the report, this plan,
-  `RELEASE_TODO.txt`), the production release and later calibrations, made
-  with `git filter-repo` on those paths: `levante-framework/levante-calibration`
-  (created 2026-12-17, empty). Stage data and full registries go to the
-  Redivis dataset `levante_metadata_calibration:0m1q` (created 2026-12-17,
-  no version released; public access: overview only) as files, one version
-  per stage change; git holds code, manifests, metrics and reports.
-- **Exploratory notebooks** (`03_explore_tasks/`, most of `03_summaries/`,
-  `old_prep_process/`, old fit code) leave levante-pilots' main but stay on
-  an `archive/exploratory` branch.
-- First tag the current state of `recalibration-2026-11`. Afterwards update
+  paper's inputs, with no stage system. Prepared on the local branch
+  `paper-reference` (3 commits: keep only the paper's pipeline; `config.R`
+  and `outputs/` instead of stages; README, CLAUDE.md, skill). Check: a
+  fresh run in the new layout reproduces `paper_inputs/MD5SUMS` (v3.8).
+- **levante-framework/levante-calibration** (private, created 2026-12-17,
+  empty) takes the stage system, this plan, `RELEASE_TODO.txt`, the
+  production release and later calibrations, with history:
+  `scratch/split_calibration_repo.sh <dir>` (git filter-repo), then
+  `git am scratch/calibration_setup_patches/*` (README, CLAUDE.md,
+  `.gitignore`, `calibration/data_sync.R`). Stage data and full registries
+  go to Redivis (`data_sync.R push|pull <stage>`); git holds code,
+  manifests, metrics and reports.
+- **Exploratory notebooks** leave levante-pilots' main but stay on an
+  `archive/exploratory` branch.
+- **Cutover:** tag `recalibration-2026-11`; create `archive/exploratory` at
+  it; rerun the split; move the stage data and cache to
+  `../levante-calibration`; push the stages to Redivis; rebase
+  `paper-reference` onto `recalibration-2026-11`, refresh `renv.lock`, and
+  check the MD5SUMS; push both repos (when asked). Then update
   levante-data-meta (`LEVANTE.md`, `ARCHITECTURE.md`), the paper's
-  `inputs.R` comments, and the `release-paper-inputs` skill.
+  `inputs.R` comments, and levante-analysis's
+  `studies/2026-11_sds-slopes/_sds_slopes_inputs.R` (reads
+  `../levante-pilots/calibration`).
 
 Known discrepancies:
-- one glitched Memory run (1.0.0-beta.21, 83 trials) is now excluded in the
-  scoring prep as buggy, but N1 was fit with it and wasn't refit;
-- the English ROAR-Word run labelled de-DE is excluded as buggy since
-  2026-12-17; only D3r was re-prepped with it. D1's and D2's preps still
-  include it, but it's unscored (no German items), and the paper counts only
-  core tasks' exclusions;
-- since 2026-12-15 the scoring prep counts a run's valid trials after the
-  item exclusions (before, runs left with < 10 trials by them were kept).
-  In D1 this drops 234 runs (186 Pattern Matching, 47 ToM, 1 TROG) that N1
-  was fit with; N1 wasn't refit, and the paper doesn't score them (v3.7).
-  A2's data (`stage2a`) and candidate scores predate the fix and still
-  include such runs; D3r's prep was rerun with it on 2026-12-17 (it drops 501
-  Matrix and 91 ToM runs there, none with downex items).
+- the dropped Matrix runs (fewer than 10 valid trials after the item
+  exclusions) are lower-performing: in A2 this raises UTDT's Matrix group
+  mean by 0.45 (212 of 619 runs dropped) and Sheffield's by 0.12. Scores use
+  the pooled prior, so the group estimates don't change other runs' scores,
+  but the dropped runs go unscored in the calibration's exports.
 
 ## Notation
 

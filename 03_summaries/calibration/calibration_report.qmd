@@ -544,8 +544,10 @@ cat(glue("
 "))
 ```
 
-**Status.** The release candidate is A2 on N1 (rebuilt 2026-12-15). Decided
-with the team (2026-12-02 and 03):
+**Status.** The release is A3: A2 (N1 with the other sites added as groups)
+plus parameters for the items A2 lacks, so that downward-extension runs are
+scored with their items (decided 2026-12-17; see "Item parameters for the
+CAT (A3)"). Decided with the team (2026-12-02 and 03):
 
 - every dataset is scored under the pooled prior of the four pilot datasets,
   so the same responses get the same score at every site (see "Own prior,
@@ -575,7 +577,10 @@ Decided in review (2026-11-24 and 25):
 N0 and N1 are refit with these changes (2026-11-25), on levantemodels
 `r str_sub(manifests[["stage1b"]]$packages$levantemodels, 1, 7)`, which also drops
 trials logged under another task's run and copies of trials written to two
-open runs (levantemodels #43). A2 is rebuilt on the refit N1 (2026-12-15).
+open runs (levantemodels #43). N1 is refit again on 2026-12-17, without the
+runs the scoring prep has since dropped (fewer than 10 valid trials once items
+are excluded, and two buggy runs), with the same selected models; A2 and A3
+are rebuilt on it.
 
 Refitting with the other sites (N2, N3) is on hold until the four-dataset models
 are settled. A2 adds them without refitting.
@@ -1670,6 +1675,12 @@ read_metric("item_health") |>
 
 ## Revision history
 
+- **2026-12-17 (N1 refit).** N1 refit on the current scoring prep, which
+  drops 234 runs left with fewer than 10 valid trials after the item
+  exclusions (186 Matrix, 47 Stories, 1 TROG), a glitched Memory run and an
+  English ROAR-Word run labelled German. The selected models are unchanged and
+  scores change only for those tasks (r > .999). A2 and A3 rebuilt on it; A3
+  is the release.
 - **2026-12-17 (CAT item parameters).** New section on A3, A2 with parameters
   for the items it lacks (downward extension and early-numeracy items) estimated
   from D3r with every A2 parameter fixed, and on how the CAT corpus's
