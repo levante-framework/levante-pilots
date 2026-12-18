@@ -67,4 +67,7 @@ under embargo). Everything after the fetch works offline.
    the released version, so a rerun can be checked against it.
 4. `Rscript 03_paper_inputs/upload_paper_inputs.R` releases them to the
    access-controlled Redivis dataset `levante_paper_tasks`, which the paper
-   reads (maintainers only).
+   reads (maintainers only). The dataset also keeps the paper's models: the
+   full model registry (every candidate model, as fitted) is in its file
+   table `model_registry`, since the production scoring registry moves on to
+   newer models.

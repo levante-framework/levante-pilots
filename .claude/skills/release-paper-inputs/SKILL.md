@@ -59,7 +59,9 @@ it.
   scores differing from the models' own). Investigate a failure; don't
   loosen a check to get past it.
 - Review `git diff outputs/paper_inputs/` (`MD5SUMS`, `manifest.yml`):
-  exactly the files you expect should have changed.
+  exactly the files you expect should have changed. `MD5SUMS` also lists the
+  model records the build copies into `02_scoring_outputs/model_registry/`;
+  they change only with a refit.
 - A **new input file** needs adding to `paper_files` (and `flat_files` if
   it's a flat table) in both `03_paper_inputs/paper_inputs_tables.R` and the
   paper's `inputs.R`, which mirror each other. A new column in an existing
