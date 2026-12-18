@@ -16,28 +16,14 @@ data_raw/
 
 01_fetched_data/
 02_scoring_outputs/model_registry*/
-# calibration stages: keep manifests, metrics and config; data and registries stay local
-calibration/*/01_fetched_data
-calibration/*/02_scoring_outputs/
-calibration/*/model_registry
 
 /.quarto/
 **/*.quarto_ipynb
-calibration/cache/
-calibration/*/02_scoring_outputs/model_registry
-calibration/archive_*/
-03_summaries/calibration/calibration_report.html
 
-# the tasks paper's child-level scores (calibration/build_paper_inputs.R): D1
-# is under embargo, so they're shared through Redivis, not git
+# child-level scores (embargoed data): never in git
 02_scoring_outputs/scores/registry_scores.rds
 02_scoring_outputs/scores/scores_custom.rds
 02_scoring_outputs/scores/scores_mefs.rds
-calibration/paper_inputs/01_fetched_data
-calibration/paper_inputs/02_scoring_outputs
 
 scratch/
 roar/
-
-# levantemodels builds pinned by a stage, installed outside renv (stages.R)
-calibration/lib/
