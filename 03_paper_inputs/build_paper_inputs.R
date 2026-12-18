@@ -38,6 +38,10 @@
 #   02_scoring_outputs/mod_subgroup_bic.rds BIC of configural and scalar models
 #                                           by age group and sex
 #                                           (02_subgroup_invariance.qmd)
+#   02_scoring_outputs/model_registry/      N1's model records, as fitted (every
+#                                           candidate model, with its data),
+#                                           copied unchanged; uploaded as files,
+#                                           not tables
 
 suppressPackageStartupMessages({
   library(tidyverse)
@@ -315,6 +319,18 @@ item_exclusions <- read_csv(here("outputs/exclusion_matches.csv"),
   mutate(scope = if_else(item_uid %in% scored_uids, "partial", "all"))
 write_rds(item_exclusions, out_path("01_fetched_data/item_exclusions.rds"))
 
+# model registry -----------------------------------------------------------
+
+# N1's full model registry (every candidate model, as fitted), copied
+# unchanged so that the paper's models are kept with its inputs
+reg_files <- list.files(regdir, recursive = TRUE, pattern = "\\.rds$")
+reg_out <- out_path("02_scoring_outputs/model_registry")
+unlink(reg_out, recursive = TRUE)
+walk(reg_files, \(f) {
+  dir.create(dirname(file.path(reg_out, f)), recursive = TRUE, showWarnings = FALSE)
+  stopifnot(file.copy(file.path(regdir, f), file.path(reg_out, f)))
+})
+
 # manifest -----------------------------------------------------------------
 
 files <- list.files(out, recursive = TRUE, pattern = "\\.rds$")
@@ -329,6 +345,7 @@ yaml::write_yaml(list(
   runs_scored = n_distinct(scores$run_id),
   scores = nrow(scores),
   subgroup_reliability = "from the scores, not refits by subgroup",
-  subgroup_invariance = "configural vs scalar refits by age group and sex (subgroup_bic.rds)"
+  subgroup_invariance = "configural vs scalar refits by age group and sex (subgroup_bic.rds)",
+  model_registry = paste(length(reg_files), "model records, as fitted")
 ), file.path(out, "manifest.yml"))
 message("wrote ", length(files), " files to ", out)

@@ -5,10 +5,12 @@
 #
 # Writes the inputs as tables (03_paper_inputs/paper_inputs_tables.R), plus a
 # `schema` table of each column's R class (also kept as
-# outputs/paper_inputs/schema.csv). Each upload replaces every table in a
-# new version, reads the tables back from Redivis, and releases only if each
+# outputs/paper_inputs/schema.csv), and N1's model records as files in the
+# file index table `model_registry` (a record's path under model_registry/,
+# with "/" stored as "__"). Each upload replaces every table in a new
+# version, reads the tables back from Redivis, and releases only if each
 # matches the local one exactly once its columns' classes and row order are
-# restored. The tasks paper (its inputs.R) rebuilds its .rds files from these
+# restored, and every record's MD5 matches the local file's. The tasks paper (its inputs.R) rebuilds its .rds files from these
 # tables; after a release, set paper_inputs_version there to the new tag.
 
 suppressPackageStartupMessages({
@@ -25,6 +27,12 @@ schema <- paper_schema(tables)
 write_csv(schema, file.path(dir, "schema.csv"), na = "NA")
 tables$schema <- add_order(schema)
 
+reg_dir <- file.path(dir, "02_scoring_outputs/model_registry")
+registry <- tibble(path = list.files(reg_dir, recursive = TRUE, pattern = "\\.rds$")) |>
+  mutate(local = file.path(reg_dir, path), name = gsub("/", "__", path),
+         md5 = unname(tools::md5sum(local)))
+stopifnot("no model records in outputs/paper_inputs; run build_paper_inputs.R" = nrow(registry) > 0)
+
 org <- redivis::redivis$organization("levante")
 ds <- org$dataset(dataset_name)
 if (!ds$exists()) {
@@ -39,7 +47,8 @@ if (!ds$exists()) {
 tryCatch(ds$get()$create_next_version(), error = \(e) message(conditionMessage(e)))
 draft <- org$dataset(dataset_name, version = "next")
 
-# tables of earlier versions that aren't inputs any more (v1.0's file index)
+# tables of earlier versions that aren't inputs any more (v1.0's file index),
+# and the model registry, which is uploaded afresh below
 for (t in draft$list_tables()) {
   if (!t$name %in% names(tables)) t$delete()
 }
@@ -81,6 +90,20 @@ same <- imap_lgl(tables, \(local, name) {
   back <- draft$table(name)$to_tibble()
   setequal(names(back), names(local)) && identical(restore(back, local), local)
 })
+
+ft <- draft$table("model_registry")
+ft$create(is_file_index = TRUE, description = paste(
+  "N1's model records (levantemodels ModelRecord .rds files, as fitted, with",
+  "their data): every candidate model of the tasks paper. File names are paths",
+  "under model_registry/ with \"/\" stored as \"__\"."))
+ft$add_files(files = pmap(registry, \(local, name, ...) list(path = local, name = name)))
+message("uploaded model_registry (", nrow(registry), " files)")
+# Redivis reports MD5s base64-encoded
+b64_md5 <- \(v) map_chr(v, \(x) paste(sprintf("%02x", as.integer(openssl::base64_decode(x))), collapse = ""))
+index <- ft$to_tibble() |> mutate(md5 = b64_md5(md5_hash))
+same["model_registry"] <- setequal(index$file_name, registry$name) &&
+  all(index$md5[match(registry$name, index$file_name)] == registry$md5)
+
 walk(names(same), \(t) message(if (same[[t]]) "PASS  " else "FAIL  ", t))
 if (!all(same)) stop("tables read back differ from the local ones; draft left unreleased")
 
@@ -91,7 +114,8 @@ draft$get()
 try(draft$release(release_notes = glue::glue(
   "Tasks paper inputs built {manifest$date} at levante-pilots {str_sub(manifest$git_sha, 1, 7)}: ",
   "{manifest$data}; {manifest$models}; {manifest$scoring}. Stored as tables; ",
-  "the tasks paper's inputs.R rebuilds its .rds files from them, with the schema table.")), silent = TRUE)
+  "the tasks paper's inputs.R rebuilds its .rds files from them, with the schema table. ",
+  "N1's model records ({manifest$model_registry}) are files in the table model_registry.")), silent = TRUE)
 tag <- org$dataset(dataset_name)$get()$properties$version$tag
 message("released ", dataset_name, " ", tag,
         "; set paper_inputs_version in the tasks paper's inputs.R to it")
